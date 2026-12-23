@@ -153,9 +153,25 @@ topic and event version `2`; asset, cap, and administrator events use the releva
 | `AssetDeprecated` | `asset_deprecated` | `asset` | 32-byte address | 3 |
 | `AssetRemoved` | `asset_removed` | `asset` | 32-byte address | 3 |
 | `AssetSessionCapUpdated` | `asset_session_cap_updated` | `asset` | 32-byte address | 3 |
+| `CreationPaused` | `creation_paused` | `admin` | 32-byte address | 3 |
+| `CreationResumed` | `creation_resumed` | `admin` | 32-byte address | 3 |
+| `AdminPauseTransitioned` | `admin_pause_transitioned` | `admin` | 32-byte address | 1 |
 | `AdminRotationProposed` | `admin_rotation_proposed` | `pending_admin` | 32-byte address | 3 |
 | `AdminRotationAccepted` | `admin_rotation_accepted` | `new_admin` | 32-byte address | 3 |
 | `AdminRotationCancelled` | `admin_rotation_cancelled` | `pending_admin` | 32-byte address | 3 |
+
+### Administrator pause transitions
+
+Each accepted `pause_creation` or `resume_creation` emits exactly two events, in this
+order: the existing `CreationPaused` or `CreationResumed`, then `AdminPauseTransitioned`.
+The second carries `previous_state`, `new_state` (both `OperationalState`),
+`transition_ledger` and `event_version: 1`, so an indexer can rebuild the pause history
+without a state read. The two events describe one change; count only one of them.
+
+A rejected request (missing administrator authorization, `NotInitialized`, or a repeated
+request that returns `OperationalStateUnchanged`) emits neither event and changes no
+state. A transition moves no funds and changes no session, liability or authorization
+record. Settlement, cancellation and recovery stay available while paused.
 
 The layout is bounded: at most four topics per event, each topic a 32-byte session
 id or address key, and the `event_version` field is always `u32`. No unbounded or

@@ -1,4 +1,4 @@
-use crate::Session;
+use crate::{OperationalState, Session};
 use soroban_sdk::{contractevent, Address, BytesN, Env};
 
 #[contractevent]
@@ -142,6 +142,19 @@ pub struct CreationPaused {
 pub struct CreationResumed {
     #[topic]
     pub admin: Address,
+    pub event_version: u32,
+}
+
+/// Evidence for one administrator-authorized pause or resume, with the state on
+/// both sides of the change. Emitted after `CreationPaused` or `CreationResumed`
+/// in the same invocation, and never for a rejected or repeated request.
+#[contractevent]
+pub struct AdminPauseTransitioned {
+    #[topic]
+    pub admin: Address,
+    pub previous_state: OperationalState,
+    pub new_state: OperationalState,
+    pub transition_ledger: u32,
     pub event_version: u32,
 }
 
@@ -473,6 +486,22 @@ pub fn publish_creation_resumed(env: &Env, admin: &Address) {
     CreationResumed {
         admin: admin.clone(),
         event_version: 3,
+    }
+    .publish(env);
+}
+
+pub fn publish_admin_pause_transitioned(
+    env: &Env,
+    admin: &Address,
+    previous_state: OperationalState,
+    new_state: OperationalState,
+) {
+    AdminPauseTransitioned {
+        admin: admin.clone(),
+        previous_state,
+        new_state,
+        transition_ledger: env.ledger().sequence(),
+        event_version: 1,
     }
     .publish(env);
 }

@@ -9,7 +9,7 @@ Deterministic TypeScript client and API reference for the LumenBazaar `upto-sess
 | Package | `upto-session` (`3.0.0`) |
 | Contract Version | `0.3.0` |
 | Interface Version | `3` (`interface_version() === 3`) |
-| Frozen Spec SHA-256 | `c095d8b36e24ed79d4e89d9f9510ad51f4f4cae2df8f6ee150330207506b6d3f` |
+| Frozen Spec SHA-256 | `85809748a821b5c19e8a5cc3e383e567d7ff5c4483e1864d99a137db507aa9e2` |
 | Supported Networks | Stellar `testnet` (`Test SDF Network ; September 2015`) and local `standalone` (`Standalone Network ; February 2017`) only |
 | Unsupported Networks | Stellar `pubnet` and `futurenet` are unsupported and fail closed |
 | Test Token Posture | `LBT` (`test-token`) is a synthetic local/testnet utility token only and is never USDC |
@@ -247,6 +247,7 @@ Every event publishes one prefix topic (`Symbol`) and one bounded 32-byte indexe
 
 | Event | Prefix Topic | Indexed Topic | Data Fields | Compatibility |
 | --- | --- | --- | --- | --- |
+| `AdminPauseTransitioned` | `admin_pause_transitioned` |  | `previous_state: OperationalState`<br>`new_state: OperationalState`<br>`transition_ledger: u32 (number)`<br>`event_version: u32 (number)` | v3 addition (`event_version: 1` or `3`) |
 | `AdminRotationAccepted` | `admin_rotation_accepted` |  | `previous_admin: string (Address)`<br>`event_version: u32 (number)` | v3 addition (`event_version: 1` or `3`) |
 | `AdminRotationCancelled` | `admin_rotation_cancelled` |  | `current_admin: string (Address)`<br>`event_version: u32 (number)` | v3 addition (`event_version: 1` or `3`) |
 | `AdminRotationProposed` | `admin_rotation_proposed` |  | `current_admin: string (Address)`<br>`expires_at_ledger: u32 (number)`<br>`event_version: u32 (number)` | v3 addition (`event_version: 1` or `3`) |

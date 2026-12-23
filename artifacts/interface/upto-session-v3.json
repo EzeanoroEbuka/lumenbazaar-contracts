@@ -1,7 +1,7 @@
 {
   "contractVersion": "0.3.0",
   "interfaceVersion": 3,
-  "sourceSpecSha256": "c095d8b36e24ed79d4e89d9f9510ad51f4f4cae2df8f6ee150330207506b6d3f",
+  "sourceSpecSha256": "85809748a821b5c19e8a5cc3e383e567d7ff5c4483e1864d99a137db507aa9e2",
   "methods": [
     "accept_admin",
     "accept_asset_cap_increase",
@@ -86,6 +86,47 @@
     "settle"
   ],
   "events": [
+    {
+      "name": "AdminPauseTransitioned",
+      "prefixTopics": [
+        "admin_pause_transitioned"
+      ],
+      "fields": [
+        {
+          "name": "admin",
+          "location": "topic_list",
+          "type": "address"
+        },
+        {
+          "name": "previous_state",
+          "location": "data",
+          "type": {
+            "udt": {
+              "name": "OperationalState"
+            }
+          }
+        },
+        {
+          "name": "new_state",
+          "location": "data",
+          "type": {
+            "udt": {
+              "name": "OperationalState"
+            }
+          }
+        },
+        {
+          "name": "transition_ledger",
+          "location": "data",
+          "type": "u32"
+        },
+        {
+          "name": "event_version",
+          "location": "data",
+          "type": "u32"
+        }
+      ]
+    },
     {
       "name": "AdminRotationAccepted",
       "prefixTopics": [

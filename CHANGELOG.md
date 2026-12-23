@@ -4,6 +4,12 @@
 
 ### Added
 
+- Add the `AdminPauseTransitioned` event to `upto-session`. `pause_creation` and `resume_creation` now
+  also record the previous state, new state and ledger of each accepted change (#389).
+  Compatibility: additive event; `CreationPaused` and `CreationResumed` are unchanged and still emitted
+  first. Consumers that expect exactly one event per call must accept two.
+  Migration: none.
+
 - Add read-only deployment account and network preflight command (`scripts/testnet/preflight-testnet.mjs`) reporting configuration, network, funding, and artifact readiness before build or deployment.
   Compatibility: additive deployment tooling; deployed contracts unchanged.
   Migration: none.

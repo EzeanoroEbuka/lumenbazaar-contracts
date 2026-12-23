@@ -1110,6 +1110,12 @@ impl UptoSessionContract {
         storage::write_operational_state(&env, &OperationalState::Paused);
         storage::extend_instance_ttl(&env);
         events::publish_creation_paused(&env, &admin);
+        events::publish_admin_pause_transitioned(
+            &env,
+            &admin,
+            OperationalState::Active,
+            OperationalState::Paused,
+        );
         Ok(())
     }
 
@@ -1124,6 +1130,12 @@ impl UptoSessionContract {
         storage::write_operational_state(&env, &OperationalState::Active);
         storage::extend_instance_ttl(&env);
         events::publish_creation_resumed(&env, &admin);
+        events::publish_admin_pause_transitioned(
+            &env,
+            &admin,
+            OperationalState::Paused,
+            OperationalState::Active,
+        );
         Ok(())
     }
 
