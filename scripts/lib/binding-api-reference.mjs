@@ -317,6 +317,13 @@ export const METHOD_METADATA = Object.freeze({
     summary: "Returns versioned `SessionRecoverability` metadata indicating whether an expired session can be recovered.",
     links: ["[Handoff: Upto Session Functions](../../docs/backend-integration-handoff.md#upto-session-functions)"],
   },
+  get_recovery_nonce: {
+    category: "Session Lifecycle",
+    authorization: "Read-only (none)",
+    securitySensitive: false,
+    summary: "Returns the next nonce `recover_expired_with_nonce` accepts for a buyer; `0` before first use.",
+    links: ["[Handoff: Upto Session Functions](../../docs/backend-integration-handoff.md#upto-session-functions)"],
+  },
   get_resource_hash_length_policy: {
     category: "Configuration & Version Discovery",
     authorization: "Read-only (none)",
@@ -653,6 +660,17 @@ export const METHOD_METADATA = Object.freeze({
     summary: "Recovers up to 8 session IDs in request order, returning per-item `BatchRecoveryResult` without aborting on ineligible items.",
     links: [
       "[Handoff: Batch Recovery](../../docs/backend-integration-handoff.md#upto-session-functions)",
+      "[Security Checklist](../../docs/security-checklist.md)",
+      "[Storage Lifecycle](../../docs/storage-lifecycle.md)",
+    ],
+  },
+  recover_expired_with_nonce: {
+    category: "Session Lifecycle",
+    authorization: "Buyer (`session.buyer.require_auth()`)",
+    securitySensitive: true,
+    summary: "Recovers one expired session under the stored buyer's authorization, spends a single-use nonce on success and returns the next one.",
+    links: [
+      "[Handoff: Upto Session Functions](../../docs/backend-integration-handoff.md#upto-session-functions)",
       "[Security Checklist](../../docs/security-checklist.md)",
       "[Storage Lifecycle](../../docs/storage-lifecycle.md)",
     ],

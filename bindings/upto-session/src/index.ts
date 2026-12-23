@@ -454,7 +454,8 @@ export const ContractError = {
   61: {message:"CounterOverflow"},
   62: {message:"CounterUnderflow"},
   63: {message:"CommitmentIndexFull"},
-  64: {message:"InvalidStateTransition"}
+  64: {message:"InvalidStateTransition"},
+  65: {message:"InvalidRecoveryNonce"}
 }
 
 
@@ -640,6 +641,13 @@ export interface Client {
   get_recoverability: ({session_id}: {session_id: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<SessionRecoverability>>
 
   /**
+   * Construct and simulate a get_recovery_nonce transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Next nonce `recover_expired_with_nonce` accepts for `buyer`; `0` before first use.
+   * Read-only and authorization-free.
+   */
+  get_recovery_nonce: ({buyer}: {buyer: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
+
+  /**
    * Construct and simulate a get_session_status transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   get_session_status: ({session_id}: {session_id: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<SessionStatusResponse>>>
@@ -768,6 +776,18 @@ export interface Client {
    * Construct and simulate a propose_asset_cap_increase transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   propose_asset_cap_increase: ({asset, proposed_max_amount, active_at_ledger, expires_at_ledger}: {asset: string, proposed_max_amount: i128, active_at_ledger: u32, expires_at_ledger: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a recover_expired_with_nonce transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Recovers one expired session under the stored buyer's authorization.
+   * 
+   * `expected_nonce` must equal `get_recovery_nonce(buyer)`. It is spent only when the
+   * recovery succeeds, so a rejected call can be retried and a completed one cannot be
+   * replayed. The refund, eligibility rules and recipient are those of `recover_expired`,
+   * which stays permissionless: this entry point adds buyer evidence, not a new gate.
+   * Returns the next nonce.
+   */
+  recover_expired_with_nonce: ({session_id, expected_nonce}: {session_id: Buffer, expected_nonce: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
   /**
    * Construct and simulate a set_asset_exposure_ceiling transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -1015,11 +1035,13 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAfZ2V0X3Jlc291cmNlX2hhc2hfbGVuZ3RoX3BvbGljeQAAAAAAAAAAAQAAA+0AAAACAAAABAAAAAQ=",
         "AAAAAAAAADJPcGVuIGVzY3JvdyBjdXJyZW50bHkgaGVsZCBieSBgYnV5ZXJgIGZvciBgYXNzZXRgLgAAAAAAEmdldF9idXllcl9leHBvc3VyZQAAAAAAAgAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAAAAAAVhc3NldAAAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAAElSZXR1cm5zIGEgYm91bmRlZCwgY3Vyc29yLXN0YWJsZSBwYWdlIG92ZXIgdGhlIGFwcGVuZC1vbmx5IHNlc3Npb24gaW5kZXguAAAAAAAAEWdldF9zZXNzaW9uc19wYWdlAAAAAAAAAgAAAAAAAAAGY3Vyc29yAAAAAAAGAAAAAAAAAAVsaW1pdAAAAAAAAAQAAAABAAAD6QAAB9AAAAALU2Vzc2lvblBhZ2UAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAAHROZXh0IG5vbmNlIGByZWNvdmVyX2V4cGlyZWRfd2l0aF9ub25jZWAgYWNjZXB0cyBmb3IgYGJ1eWVyYDsgYDBgIGJlZm9yZSBmaXJzdCB1c2UuClJlYWQtb25seSBhbmQgYXV0aG9yaXphdGlvbi1mcmVlLgAAABJnZXRfcmVjb3Zlcnlfbm9uY2UAAAAAAAEAAAAAAAAABWJ1eWVyAAAAAAAAEwAAAAEAAAAG",
         "AAAAAAAAAHVSZWFkLW9ubHksIGF1dGhvcml6YXRpb24tZnJlZSBzb2x2ZW5jeSB2aWV3IGZvciBhbiBhY3RpdmUgb3IKZGVwcmVjYXRlZCBhc3NldC4gSXQgbmV2ZXIgd3JpdGVzIHN0YXRlIG9yIGV4dGVuZHMgVFRMcy4AAAAAAAASZ2V0X2Fzc2V0X3NvbHZlbmN5AAAAAAABAAAAAAAAAAVhc3NldAAAAAAAABMAAAABAAAD6QAAB9AAAAAVQXNzZXRTb2x2ZW5jeVNuYXBzaG90AAAAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAHlBZG1pbi1vbmx5OiBzZXRzIHRoZSBjZWlsaW5nIG9uIG9wZW4gZXNjcm93IGFueSBzaW5nbGUgYnV5ZXIgbWF5IGhvbGQKZm9yIGBhc3NldGAuIEVhY2ggYnV5ZXIgaGFzIGFuIGluZGVwZW5kZW50IGNvdW50ZXIuAAAAAAAAGnNldF9idXllcl9leHBvc3VyZV9jZWlsaW5nAAAAAAACAAAAAAAAAAVhc3NldAAAAAAAABMAAAAAAAAAB2NlaWxpbmcAAAAACwAAAAEAAAPpAAAAAgAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAAAAAM1BZG1pbi1vbmx5OiBzZXRzIHRoZSBjZWlsaW5nIG9uIGFnZ3JlZ2F0ZSBvcGVuIGVzY3JvdyBmb3IgYGFzc2V0YC4KTG93ZXJpbmcgaXQgYmVsb3cgdGhlIGN1cnJlbnQgbGlhYmlsaXR5IGlzIGFsbG93ZWQ7IGV4aXN0aW5nIHNlc3Npb25zCmFyZSB1bmFmZmVjdGVkIGFuZCBuZXcgc2Vzc2lvbnMgYXJlIHJlamVjdGVkIHVudGlsIGNhcGFjaXR5IHJldHVybnMuAAAAAAAAGnNldF9hc3NldF9leHBvc3VyZV9jZWlsaW5nAAAAAAACAAAAAAAAAAVhc3NldAAAAAAAABMAAAAAAAAAB2NlaWxpbmcAAAAACwAAAAEAAAPpAAAAAgAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAAAAASZSZXBvcnRzIHdoZXRoZXIgYGNhbGxlcmAgY291bGQgc2V0dGxlIGBzZXNzaW9uX2lkYCBhdCB0aGUgY3VycmVudCBsZWRnZXIuCgpSZWFkLW9ubHkgYW5kIGF1dGhvcml6YXRpb24tZnJlZS4gU2Vzc2lvbiBjaGVja3MgYXJlIHRoZSBzYW1lIG9uZXMKYHByZXZpZXdfc2V0dGxlYCBhcHBsaWVzIHRvIHRoZSBmdWxsIHNlc3Npb24gY2FwLiBUaGUgcmVzdWx0IGlzIGEgc25hcHNob3QsCm5vdCBhbiBhdXRob3JpemF0aW9uOiBgc2V0dGxlYCBzdGlsbCByZXF1aXJlcyB0aGUgc3RvcmVkIHNlbGxlcidzIHNpZ25hdHVyZS4AAAAAACBnZXRfc2V0dGxlbWVudF9jYWxsZXJfY2FwYWJpbGl0eQAAAAIAAAAAAAAACnNlc3Npb25faWQAAAAAA+4AAAAgAAAAAAAAAAZjYWxsZXIAAAAAABMAAAABAAAH0AAAABpTZXR0bGVtZW50Q2FsbGVyQ2FwYWJpbGl0eQAA",
         "AAAAAAAAAZhSZWFkLW9ubHkgc29sdmVuY3kgc25hcHNob3QgZm9yIGEgY2FsbGVyLXN1cHBsaWVkIGxpc3Qgb2Ygb25lIHRvCmBNQVhfU09MVkVOQ1lfUVVFUllfQVNTRVRTYCBhc3NldHMuIFJlc3VsdHMgcHJlc2VydmUgaW5wdXQgb3JkZXIuCkR1cGxpY2F0ZXMgYXJlIGV2YWx1YXRlZCBpbmRlcGVuZGVudGx5IGFuZCByZXR1cm5lZCBvbmNlIHBlcgpvY2N1cnJlbmNlLiBBc3NldHMgdW5rbm93biB0byB0aGlzIGRlcGxveW1lbnQgYXJlIHJlcG9ydGVkIGFzCmBVbmtub3duYCB3aXRoIHplcm8gdmFsdWVzIGFuZCBhcmUgbmV2ZXIgY2FsbGVkLCBzbyBhcmJpdHJhcnkKY29udHJhY3RzIGNhbm5vdCBiZSBpbnZva2VkLiBgc3VycGx1c2AgaXMgYGJhbGFuY2UgLSBsaWFiaWxpdHlgCihuZWdhdGl2ZSB3aGVuIHVuZGVyZnVuZGVkKS4AAAAMZ2V0X3NvbHZlbmN5AAAAAQAAAAAAAAAGYXNzZXRzAAAAAAPqAAAAEwAAAAEAAAPpAAAD6gAAB9AAAAANQXNzZXRTb2x2ZW5jeQAAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAAAAAatSZWNvdmVycyBvbmUgZXhwaXJlZCBzZXNzaW9uIHVuZGVyIHRoZSBzdG9yZWQgYnV5ZXIncyBhdXRob3JpemF0aW9uLgoKYGV4cGVjdGVkX25vbmNlYCBtdXN0IGVxdWFsIGBnZXRfcmVjb3Zlcnlfbm9uY2UoYnV5ZXIpYC4gSXQgaXMgc3BlbnQgb25seSB3aGVuIHRoZQpyZWNvdmVyeSBzdWNjZWVkcywgc28gYSByZWplY3RlZCBjYWxsIGNhbiBiZSByZXRyaWVkIGFuZCBhIGNvbXBsZXRlZCBvbmUgY2Fubm90IGJlCnJlcGxheWVkLiBUaGUgcmVmdW5kLCBlbGlnaWJpbGl0eSBydWxlcyBhbmQgcmVjaXBpZW50IGFyZSB0aG9zZSBvZiBgcmVjb3Zlcl9leHBpcmVkYCwKd2hpY2ggc3RheXMgcGVybWlzc2lvbmxlc3M6IHRoaXMgZW50cnkgcG9pbnQgYWRkcyBidXllciBldmlkZW5jZSwgbm90IGEgbmV3IGdhdGUuClJldHVybnMgdGhlIG5leHQgbm9uY2UuAAAAABpyZWNvdmVyX2V4cGlyZWRfd2l0aF9ub25jZQAAAAAAAgAAAAAAAAAKc2Vzc2lvbl9pZAAAAAAD7gAAACAAAAAAAAAADmV4cGVjdGVkX25vbmNlAAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAQAAAAAAAAAAAAAAB1Nlc3Npb24AAAAADwAAAAAAAAAFYXNzZXQAAAAAAAATAAAAAAAAAAVidXllcgAAAAAAABMAAAAAAAAAD2NyZWF0aW9uX2xlZGdlcgAAAAAEAAAAAAAAAA9lc2Nyb3dlZF9hbW91bnQAAAAACwAAAAAAAAARZXhwaXJlc19hdF9sZWRnZXIAAAAAAAAEAAAAAAAAABBmaW5hbGl6ZWRfbGVkZ2VyAAAD6AAAAAQAAAAAAAAAAmlkAAAAAAPuAAAAIAAAAAAAAAAKbWF4X2Ftb3VudAAAAAAACwAAAAAAAAANcmVzb3VyY2VfaGFzaAAAAAAAA+4AAAAgAAAAAAAAABdyZXNvdXJjZV9zY2hlbWVfdmVyc2lvbgAAAAAEAAAAAAAAAAZzZWxsZXIAAAAAABMAAAAAAAAADnNldHRsZWRfYW1vdW50AAAAAAALAAAAAAAAAAZzdGF0dXMAAAAAB9AAAAANU2Vzc2lvblN0YXR1cwAAAAAAAAAAAAAKdXNhZ2VfaGFzaAAAAAAD6AAAA+4AAAAgAAAAAAAAABR1c2FnZV9zY2hlbWVfdmVyc2lvbgAAA+gAAAAE",
         "AAAAAQAAAAAAAAAAAAAAC0Fzc2V0UG9saWN5AAAAAAUAAAAAAAAABWFzc2V0AAAAAAAAEwAAAEVDZWlsaW5nIG9uIHRoZSBzdW0gb2Ygb3BlbiBlc2Nyb3cgZm9yIHRoaXMgYXNzZXQgYWNyb3NzIGFsbCBzZXNzaW9ucy4AAAAAAAASbWF4X2Fzc2V0X2V4cG9zdXJlAAAAAAALAAAAR0NlaWxpbmcgb24gdGhlIHN1bSBvZiBvcGVuIGVzY3JvdyBmb3IgdGhpcyBhc3NldCBoZWxkIGJ5IGFueSBvbmUgYnV5ZXIuAAAAABJtYXhfYnV5ZXJfZXhwb3N1cmUAAAAAAAsAAAAAAAAAEm1heF9zZXNzaW9uX2Ftb3VudAAAAAAACwAAAAAAAAASbWluX3Nlc3Npb25fYW1vdW50AAAAAAAL",
         "AAAAAQAAAAAAAAAAAAAAC1Nlc3Npb25QYWdlAAAAAAQAAAAAAAAACGNvbXBsZXRlAAAAAQAAAAAAAAALbmV4dF9jdXJzb3IAAAAABgAAAAAAAAAQcmVzcG9uc2VfdmVyc2lvbgAAAAQAAAAAAAAACHNlc3Npb25zAAAD6gAAB9AAAAAHU2Vzc2lvbgA=",
@@ -1130,6 +1152,7 @@ export class Client extends ContractClient {
         get_asset_solvency: this.txFromJSON<Result<AssetSolvencySnapshot>>,
         get_buyer_exposure: this.txFromJSON<Result<i128>>,
         get_recoverability: this.txFromJSON<SessionRecoverability>,
+        get_recovery_nonce: this.txFromJSON<u64>,
         get_session_status: this.txFromJSON<Result<SessionStatusResponse>>,
         reduce_session_cap: this.txFromJSON<Result<void>>,
         get_seller_exposure: this.txFromJSON<Result<i128>>,
@@ -1156,6 +1179,7 @@ export class Client extends ContractClient {
         get_sessions_by_commitment: this.txFromJSON<Result<Array<Buffer>>>,
         preview_reduce_session_cap: this.txFromJSON<CapReductionPreview>,
         propose_asset_cap_increase: this.txFromJSON<Result<void>>,
+        recover_expired_with_nonce: this.txFromJSON<Result<u64>>,
         set_asset_exposure_ceiling: this.txFromJSON<Result<void>>,
         set_buyer_exposure_ceiling: this.txFromJSON<Result<void>>,
         get_asset_exposure_headroom: this.txFromJSON<Result<AssetExposureHeadroom>>,

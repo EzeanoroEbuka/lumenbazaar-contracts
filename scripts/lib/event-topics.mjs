@@ -122,6 +122,9 @@ export const EXPECTED_EVENT_LAYOUT = {
     topicType: "bytes_n:32",
     version: 3,
   },
+  SessionRecoveryAuthorized: {
+    prefix: "session_recovery_authorized", topic: "session_id", topicType: "bytes_n:32", version: 1,
+  },
   SessionRejected: {
     prefix: "session_rejected",
     topic: "session_id",

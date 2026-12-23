@@ -976,6 +976,47 @@
   {
     "event_v0": {
       "data_format": "map",
+      "doc": "Evidence that `buyer` authorized one recovery with `nonce`, which is now spent.\\nEmitted after `SessionRecovered` in the same invocation.",
+      "lib": "",
+      "name": "SessionRecoveryAuthorized",
+      "params": [
+        {
+          "doc": "",
+          "location": "topic_list",
+          "name": "session_id",
+          "type": {
+            "bytes_n": {
+              "n": 32
+            }
+          }
+        },
+        {
+          "doc": "",
+          "location": "data",
+          "name": "buyer",
+          "type": "address"
+        },
+        {
+          "doc": "",
+          "location": "data",
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "doc": "",
+          "location": "data",
+          "name": "event_version",
+          "type": "u32"
+        }
+      ],
+      "prefix_topics": [
+        "session_recovery_authorized"
+      ]
+    }
+  },
+  {
+    "event_v0": {
+      "data_format": "map",
       "doc": "",
       "lib": "",
       "name": "SessionRejected",
@@ -2279,6 +2320,22 @@
   },
   {
     "function_v0": {
+      "doc": "Next nonce `recover_expired_with_nonce` accepts for `buyer`; `0` before first use.\\nRead-only and authorization-free.",
+      "inputs": [
+        {
+          "doc": "",
+          "name": "buyer",
+          "type": "address"
+        }
+      ],
+      "name": "get_recovery_nonce",
+      "outputs": [
+        "u64"
+      ]
+    }
+  },
+  {
+    "function_v0": {
       "doc": "",
       "inputs": [],
       "name": "get_resource_hash_length_policy",
@@ -3206,6 +3263,40 @@
                 }
               }
             }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "function_v0": {
+      "doc": "Recovers one expired session under the stored buyer's authorization.\\n\\n`expected_nonce` must equal `get_recovery_nonce(buyer)`. It is spent only when the\\nrecovery succeeds, so a rejected call can be retried and a completed one cannot be\\nreplayed. The refund, eligibility rules and recipient are those of `recover_expired`,\\nwhich stays permissionless: this entry point adds buyer evidence, not a new gate.\\nReturns the next nonce.",
+      "inputs": [
+        {
+          "doc": "",
+          "name": "session_id",
+          "type": {
+            "bytes_n": {
+              "n": 32
+            }
+          }
+        },
+        {
+          "doc": "",
+          "name": "expected_nonce",
+          "type": "u64"
+        }
+      ],
+      "name": "recover_expired_with_nonce",
+      "outputs": [
+        {
+          "result": {
+            "error_type": {
+              "udt": {
+                "name": "ContractError"
+              }
+            },
+            "ok_type": "u64"
           }
         }
       ]

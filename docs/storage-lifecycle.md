@@ -116,6 +116,7 @@ be partially lost, which the network does not do.
 | `SellerExposure(seller, asset)` | Aggregate open escrow for seller and asset | First matching `create_session` | Create and finalize of matching sessions | Alongside matching sessions | Same as `Liability`. |
 | `BuyerOpenSessions(buyer)` | Count of the buyer's open sessions | Buyer's first `create_session` | Create (+1) and finalize (−1) | Alongside the buyer's sessions | Same as `Liability`. |
 | `SellerOpenSessions(seller)` | Count of the seller's open sessions | Seller's first `create_session` | Create (+1) and finalize (−1) | Alongside the seller's sessions | Same as `Liability`. |
+| `RecoveryNonce(buyer)` | Next `u64` nonce for `recover_expired_with_nonce` | Buyer's first successful authorized recovery | +1 per successful authorized recovery | Each write only | Never deleted. An absent entry reads as `0`; an archived one must be restored before the call can run, so archival cannot reset a nonce. Permissionless recovery does not touch it. |
 
 No temporary storage is used.
 

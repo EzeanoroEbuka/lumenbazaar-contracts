@@ -1919,22 +1919,47 @@ impl UptoSessionContract {
     }
 
     pub fn recover_expired(env: Env, session_id: BytesN<32>) -> Result<(), ContractError> {
-        let mut session =
-            storage::read_session(&env, &session_id).ok_or(ContractError::SessionNotFound)?;
+        let mut session = read_expired_open_session(&env, &session_id)?;
+        recover_open_session(&env, &mut session)
+    }
 
-        match &session.status {
-            SessionStatus::Open => {}
-            SessionStatus::Settled => return Err(ContractError::SessionAlreadySettled),
-            SessionStatus::Cancelled => return Err(ContractError::SessionCancelled),
-            SessionStatus::Expired => return Err(ContractError::SessionExpired),
-            SessionStatus::Rejected => return Err(ContractError::SessionRejected),
-        }
-        if env.ledger().sequence() < session.expires_at_ledger {
-            return Err(ContractError::SessionNotExpired);
-        }
+    /// Next nonce `recover_expired_with_nonce` accepts for `buyer`; `0` before first use.
+    /// Read-only and authorization-free.
+    pub fn get_recovery_nonce(env: Env, buyer: Address) -> u64 {
+        storage::read_recovery_nonce(&env, &buyer)
+    }
 
+    /// Recovers one expired session under the stored buyer's authorization.
+    ///
+    /// `expected_nonce` must equal `get_recovery_nonce(buyer)`. It is spent only when the
+    /// recovery succeeds, so a rejected call can be retried and a completed one cannot be
+    /// replayed. The refund, eligibility rules and recipient are those of `recover_expired`,
+    /// which stays permissionless: this entry point adds buyer evidence, not a new gate.
+    /// Returns the next nonce.
+    pub fn recover_expired_with_nonce(
+        env: Env,
+        session_id: BytesN<32>,
+        expected_nonce: u64,
+    ) -> Result<u64, ContractError> {
+        let mut session = read_expired_open_session(&env, &session_id)?;
+        if storage::read_recovery_nonce(&env, &session.buyer) != expected_nonce {
+            return Err(ContractError::InvalidRecoveryNonce);
+        }
+        let next_nonce = expected_nonce
+            .checked_add(1)
+            .ok_or(ContractError::SequenceExhausted)?;
+        session.buyer.require_auth();
+
+        // Spend the nonce before the token call; a failed recovery rolls it back.
+        storage::write_recovery_nonce(&env, &session.buyer, next_nonce);
         recover_open_session(&env, &mut session)?;
-        Ok(())
+        events::publish_session_recovery_authorized(
+            &env,
+            &session_id,
+            &session.buyer,
+            expected_nonce,
+        );
+        Ok(next_nonce)
     }
 
     pub fn recover_expired_batch(
@@ -2890,6 +2915,22 @@ fn batch_result(
         status,
         refunded_amount,
     }
+}
+
+/// Loads a session that is open and at or past its expiry ledger.
+fn read_expired_open_session(env: &Env, session_id: &BytesN<32>) -> Result<Session, ContractError> {
+    let session = storage::read_session(env, session_id).ok_or(ContractError::SessionNotFound)?;
+    match &session.status {
+        SessionStatus::Open => {}
+        SessionStatus::Settled => return Err(ContractError::SessionAlreadySettled),
+        SessionStatus::Cancelled => return Err(ContractError::SessionCancelled),
+        SessionStatus::Expired => return Err(ContractError::SessionExpired),
+        SessionStatus::Rejected => return Err(ContractError::SessionRejected),
+    }
+    if env.ledger().sequence() < session.expires_at_ledger {
+        return Err(ContractError::SessionNotExpired);
+    }
+    Ok(session)
 }
 
 fn recover_open_session(env: &Env, session: &mut Session) -> Result<(), ContractError> {

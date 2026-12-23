@@ -12,7 +12,7 @@
     },
     {
       "path": "contracts/upto-session/src/errors.rs",
-      "sha256": "09fe70fab62eebb4d1598729adfdb5fc1baf9a22db92be42c58710a50f6c7a39"
+      "sha256": "85fc52da4790d4c35fb1cf41598ee872ff46f29b04da2893973368f90f09dbbe"
     },
     {
       "path": "contracts/upto-session/src/events.rs",

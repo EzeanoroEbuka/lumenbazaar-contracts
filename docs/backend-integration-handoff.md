@@ -127,6 +127,8 @@ every earlier mapping, including codes 23 through 35, is unchanged.
 | `recover_expired(session_id)` | Permissionless full refund to the stored buyer at or after expiry. |
 | `get_recoverability(session_id)` | Read-only, authorization-free versioned (`response_version` 1) `SessionRecoverability`: status (`NotFound`, `NotExpired`, `Recoverable`, terminal states), expiry and current ledger, stored buyer recipient, asset, and refundable amount. Recoverable exactly when `recover_expired` would succeed (ledger >= expiry). |
 | `recover_expired_batch(session_ids)` | Recover up to eight caller-supplied IDs with ordered per-item results. Missing, premature, terminal, and repeated IDs do not block eligible recoveries. |
+| `get_recovery_nonce(buyer)` | Read, without authorization, the next `u64` nonce `recover_expired_with_nonce` accepts for a buyer; `0` before first use. |
+| `recover_expired_with_nonce(session_id, expected_nonce)` | Buyer-authorized recovery of one expired session. Spends the nonce only on success and returns the next one. |
 | `preview_recover_expired_batch(session_ids)` | Read-only, authorization-free preview of batch recovery returning `Vec<BatchRecoveryResult>` (status, refunded_amount). Input bound and ordering match batch recovery. |
 | `extend_ttl(session_id)` | Extend storage TTL for still-open sessions. |
 | `pause_creation()` | Admin-authorized transition to `Paused`; rejects new sessions before buyer authorization or token transfer without affecting existing session exits. |
@@ -201,6 +203,22 @@ A rejected request (missing administrator authorization, `NotInitialized`, or a 
 request that returns `OperationalStateUnchanged`) emits neither event and changes no
 state. A transition moves no funds and changes no session, liability or authorization
 record. Settlement, cancellation and recovery stay available while paused.
+
+### Buyer-authorized recovery
+
+`recover_expired_with_nonce` has the eligibility rules, refund and fixed recipient of
+`recover_expired`, plus the stored buyer's signature over `(session_id, expected_nonce)`.
+Soroban already binds that signature to the network and contract. Use it when the backend
+needs evidence that the buyer asked for a recovery.
+
+- Nonces are per buyer, start at `0`, and rise by one per successful call. A stale, spent or
+  future nonce returns `InvalidRecoveryNonce`. Any failure leaves the nonce unspent.
+- Success emits `SessionRecovered`, then `SessionRecoveryAuthorized` (`session_id` topic;
+  `buyer`, `nonce` and `event_version: 1` in the data map). Account for the refund once,
+  from `SessionRecovered`.
+- `recover_expired` and `recover_expired_batch` stay permissionless and use no nonce, so a
+  buyer who cannot sign is still refunded. If one of them runs first, the authorized call
+  returns `SessionExpired` and the nonce stays valid for another session.
 
 The layout is bounded: at most four topics per event, each topic a 32-byte session
 id or address key, and the `event_version` field is always `u32`. No unbounded or
@@ -397,6 +415,7 @@ codes 23 through 32 without changing the earlier mappings.
 | 62 | `CounterUnderflow` | A bounded contract counter would drop below zero. Stop and investigate accounting; do not retry unchanged. |
 | 63 | `CommitmentIndexFull` | The resource commitment already indexes the maximum number of sessions (8). Use a different commitment. |
 | 64 | `InvalidStateTransition` | The requested session state change is not allowed from the current state. Refresh the session before acting. |
+| 65 | `InvalidRecoveryNonce` | The recovery nonce is stale, already spent or not yet valid. Read `get_recovery_nonce(buyer)` and ask the buyer to sign again; do not resubmit the old signature. |
 
 ## Hash Inputs
 

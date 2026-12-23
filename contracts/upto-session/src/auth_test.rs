@@ -393,7 +393,7 @@ fn escrow_funding_rejects_an_attacker_authorization() {
 
 const AUTH_FIXTURE: &str = include_str!("../../../artifacts/interface/authorization-trees.json");
 const UPTO_CONTRACT: &str = "upto-session";
-const UPTO_MUTATIONS: [&str; 28] = [
+const UPTO_MUTATIONS: [&str; 29] = [
     "initialize",
     "propose_admin",
     "accept_admin",
@@ -421,6 +421,7 @@ const UPTO_MUTATIONS: [&str; 28] = [
     "extend_session_expiry",
     "recover_expired",
     "recover_expired_batch",
+    "recover_expired_with_nonce",
     "extend_ttl",
 ];
 
@@ -1223,6 +1224,21 @@ fn recover_expired_batch_is_permissionless() {
     let case = h.case("recover_expired_batch", &[], h.args((ids,)));
     assert_permissionless(&h, &case);
     assert_eq!(h.balance(&h.asset, &h.buyer), 10_000);
+}
+
+#[test]
+fn recover_expired_with_nonce_requires_buyer_auth_tree() {
+    let mut h = Harness::initialized();
+    let session_id = h.create_session();
+    h.set_ledger(SESSION_EXPIRY + 10);
+    let case = h.case(
+        "recover_expired_with_nonce",
+        &["buyer"],
+        h.args((session_id, 0_u64)),
+    );
+    assert_auth_tree(&h, &case);
+    assert_eq!(h.balance(&h.asset, &h.buyer), 10_000);
+    assert_eq!(h.balance(&h.asset, &h.id), 0);
 }
 
 #[test]

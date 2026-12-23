@@ -44,6 +44,7 @@
     "get_max_seller_open_sessions",
     "get_open_session_age_buckets",
     "get_recoverability",
+    "get_recovery_nonce",
     "get_resource_hash_length_policy",
     "get_seller_exposure",
     "get_seller_exposure_ceiling",
@@ -75,6 +76,7 @@
     "propose_asset_cap_increase",
     "recover_expired",
     "recover_expired_batch",
+    "recover_expired_with_nonce",
     "recover_surplus",
     "reduce_session_cap",
     "reject",
@@ -846,6 +848,38 @@
       ]
     },
     {
+      "name": "SessionRecoveryAuthorized",
+      "prefixTopics": [
+        "session_recovery_authorized"
+      ],
+      "fields": [
+        {
+          "name": "session_id",
+          "location": "topic_list",
+          "type": {
+            "bytes_n": {
+              "n": 32
+            }
+          }
+        },
+        {
+          "name": "buyer",
+          "location": "data",
+          "type": "address"
+        },
+        {
+          "name": "nonce",
+          "location": "data",
+          "type": "u64"
+        },
+        {
+          "name": "event_version",
+          "location": "data",
+          "type": "u32"
+        }
+      ]
+    },
+    {
       "name": "SessionRejected",
       "prefixTopics": [
         "session_rejected"
@@ -1233,6 +1267,10 @@
     {
       "name": "InvalidStateTransition",
       "value": 64
+    },
+    {
+      "name": "InvalidRecoveryNonce",
+      "value": 65
     }
   ]
 }

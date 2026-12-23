@@ -68,6 +68,7 @@ export const ERROR_CATEGORIES = {
   CounterUnderflow: "state",
   CommitmentIndexFull: "state",
   InvalidStateTransition: "state",
+  InvalidRecoveryNonce: "authorization",
 };
 
 /**
