@@ -32,6 +32,10 @@ mod panic_free_regression_harness {
     include!("panic_free_test.rs");
 }
 
+mod recovery_replay_harness {
+    include!("recovery_replay_test.rs");
+}
+
 // Global auth mocks in the legacy tests below isolate validation, state,
 // event, and resource-accounting behavior. They are not authorization
 // evidence. Release-gating authorization paths belong in
@@ -5517,7 +5521,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &1_000,
         &100,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
 
     // 1. Valid reduction preview (1,000 -> 600)
@@ -5637,7 +5641,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &500,
         &50,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     env.ledger().set_sequence_number(55);
     let expired_preview = client.preview_reduce_session_cap(&exp_id, &300);
@@ -5662,7 +5666,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &200,
         &60,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     client.settle(&s_id, &100, &usage_hash);
     assert_eq!(
@@ -5679,7 +5683,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &200,
         &60,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     client.cancel(&c_id);
     assert_eq!(
@@ -5696,7 +5700,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &200,
         &60,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     client.reject(&r_id);
     assert_eq!(

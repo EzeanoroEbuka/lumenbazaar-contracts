@@ -16,6 +16,30 @@ shared prerequisite repair so their required checks can run.
 - Use LF for repository source files so the pinned Unix-newline formatting rule
   works on Windows checkouts as well as Linux CI.
 
+## December 2026 build repair
+
+Development commit `da66005` did not compile (37 errors in `upto-session`, one in
+`policy-wallet-example`), so no lint, test or WASM check could run. The repair keeps
+contract behavior and changes only what the toolchain or existing gates require:
+
+- `get_immutable_session_terms_digest` and `get_open_session_age_distribution` exceed
+  Soroban's 32-character function-name limit. They are now `get_session_terms_digest`
+  and `get_session_age_distribution`.
+- `AdminRotationStatus` used named-field variants, which `#[contracttype]` rejects. It is
+  now `NoProposal`, `Active(AdminRotation)` or `Expired(AdminRotation)`.
+- `get_storage_ttl_health` called the test-only `get_ttl` API. A contract cannot read its
+  own remaining TTL, so the unbuildable query and its type were removed.
+- Five `unwrap()` calls in `policy-wallet-example` became explicit branches.
+- Interleaved test bodies, duplicated literals and duplicated idempotency keys were
+  reduced to one coherent version, and the orphaned fuzz modules were declared again.
+
+Some tests had never run and disagreed with the contract. They were corrected, not the
+contract: `extend_ttl` renews a session but not its idempotency record, because the
+session does not store that key; address validation needs a contract frame; and lowering
+a policy cap requires lowering its per-asset limits. Six additive `DataKey` variants were
+introduced after the layout 3 storage corpus was locked. The corpus test now lists them
+explicitly instead of changing the locked artifact.
+
 ## Windows native validation
 
 Test-enabled Soroban dependencies exceed Windows' 65,535 DLL export-ordinal limit

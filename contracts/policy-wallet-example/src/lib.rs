@@ -232,13 +232,6 @@ pub struct PolicyDecisionCommitted {
 #[cfg(test)]
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct StorageTtlHealth {
-    pub instance_ttl: u32,
-    pub config_ttl: u32,
-}
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SpendingPolicy {
     pub agent: Address,
     pub max_amount_per_payment: i128,
