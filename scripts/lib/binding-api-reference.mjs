@@ -431,6 +431,13 @@ export const METHOD_METADATA = Object.freeze({
     summary: "Returns a bounded, cursor-stable page over the append-only session index.",
     links: ["[Handoff: Upto Session Functions](../../docs/backend-integration-handoff.md#upto-session-functions)"],
   },
+  get_settlement_caller_capability: {
+    category: "Session Lifecycle",
+    authorization: "Read-only (none)",
+    securitySensitive: false,
+    summary: "Reports a caller's role for a session, whether it could settle now, the rejection reason and the largest settleable amount. Not an authorization.",
+    links: ["[Handoff: Upto Session Functions](../../docs/backend-integration-handoff.md#upto-session-functions)"],
+  },
   get_solvency: {
     category: "Solvency & Liability Accounting",
     authorization: "Read-only (none)",

@@ -4,6 +4,12 @@
 
 ### Added
 
+- Add the read-only `get_settlement_caller_capability` query to `upto-session`, reporting a caller's
+  role, whether that caller could settle a session now, the rejection reason and the largest
+  settleable amount (#385).
+  Compatibility: additive read-only query and return types; settlement authorization is unchanged.
+  Migration: none.
+
 - Add read-only deployment account and network preflight command (`scripts/testnet/preflight-testnet.mjs`) reporting configuration, network, funding, and artifact readiness before build or deployment.
   Compatibility: additive deployment tooling; deployed contracts unchanged.
   Migration: none.

@@ -115,6 +115,7 @@ administrator-rotation, and creation pause/resume events use version `3`.
 | `recover_surplus(asset, recipient, amount)` | Admin-authorized recovery of unencumbered token surplus (`balance - liability`) above open-session escrow liability. |
 | `settle(session_id, actual_amount, usage_hash)` | Seller-authorized settlement for actual usage. |
 | `preview_settle(session_id, actual_amount)` | Read-only, authorization-free preview returning `SettlementPreview` (eligibility, seller payout, buyer refund, expiry state, `SettlementRejectionReason`). Point-in-time only; does not guarantee future ledger eligibility. |
+| `get_settlement_caller_capability(session_id, caller)` | Read-only, authorization-free versioned (`response_version` 1) `SettlementCallerCapability`: the caller's role (`Seller`, `Buyer`, `Unrelated`, or `Unknown` for a missing session), `can_settle`, the session-side `SettlementRejectionReason`, the largest amount the caller could settle, expiry and current ledger. `can_settle` is true only for the stored seller of a session that `preview_settle` accepts at its full cap. Point-in-time only and not an authorization: `settle` still requires the seller's signature. |
 | `cancel(session_id)` | Buyer-authorized cancellation before settlement. |
 | `reject(session_id)` | Seller-authorized rejection and full refund to the buyer before expiry. |
 | `reduce_session_cap(session_id, new_max_amount)` | Buyer-authorized reduction of an open session's cap with immediate partial refund of the difference. |

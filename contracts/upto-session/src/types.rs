@@ -252,6 +252,38 @@ pub struct SettlementPreview {
     pub rejection_reason: SettlementRejectionReason,
 }
 
+/// How a queried address relates to a session's stored parties.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SettlementCallerRole {
+    /// The session does not exist, so no role can be derived.
+    Unknown,
+    Seller,
+    Buyer,
+    Unrelated,
+}
+
+/// Point-in-time answer to "could this address settle this session now?".
+///
+/// This is not an authorization. `settle` still requires the stored seller's
+/// signature and repeats every check.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SettlementCallerCapability {
+    pub response_version: u32,
+    pub session_id: BytesN<32>,
+    pub caller: Address,
+    pub caller_role: SettlementCallerRole,
+    /// True only for the stored seller of a session that is settleable now.
+    pub can_settle: bool,
+    /// Session-side reason, reported for every caller; `None` when settleable.
+    pub rejection_reason: SettlementRejectionReason,
+    /// Largest amount this caller could settle now; `0` unless `can_settle`.
+    pub max_settleable_amount: i128,
+    pub expires_at_ledger: u32,
+    pub current_ledger: u32,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CancellationRejectionReason {

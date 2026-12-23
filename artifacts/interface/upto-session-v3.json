@@ -1,7 +1,7 @@
 {
   "contractVersion": "0.3.0",
   "interfaceVersion": 3,
-  "sourceSpecSha256": "c095d8b36e24ed79d4e89d9f9510ad51f4f4cae2df8f6ee150330207506b6d3f",
+  "sourceSpecSha256": "8d8f9133579bf8c036984875a2f1795f95b9075f06e0c57bc88ef1f8988ea8f8",
   "methods": [
     "accept_admin",
     "accept_asset_cap_increase",
@@ -58,6 +58,7 @@
     "get_session_terms_digest",
     "get_sessions_by_commitment",
     "get_sessions_page",
+    "get_settlement_caller_capability",
     "get_solvency",
     "get_terminal_evidence",
     "initialize",

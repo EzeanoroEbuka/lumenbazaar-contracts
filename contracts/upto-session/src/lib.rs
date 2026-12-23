@@ -20,8 +20,9 @@ pub use types::{
     EventVersionNegotiation, OperationalState, RecoverabilityStatus, SellerExposureHeadroom,
     Session, SessionAgeDistribution, SessionIndexAuditResult, SessionIndexMismatch, SessionPage,
     SessionRecoverability, SessionStateCounts, SessionStatus, SessionStatusResponse,
-    SettlementPreview, SettlementRejectionReason, SettlementVolumeAggregate, SolvencyAssetState,
-    SolvencyStatus, TerminalEvidence, TerminalEvidenceDigest, TerminalReasonRecord,
+    SettlementCallerCapability, SettlementCallerRole, SettlementPreview, SettlementRejectionReason,
+    SettlementVolumeAggregate, SolvencyAssetState, SolvencyStatus, TerminalEvidence,
+    TerminalEvidenceDigest, TerminalReasonRecord,
 };
 
 use soroban_sdk::{contract, contractimpl, token, Address, BytesN, Env, Vec};
@@ -32,6 +33,8 @@ pub struct UptoSessionContract;
 pub const INTERFACE_VERSION: u32 = 3;
 pub const CONFIGURATION_RESPONSE_VERSION: u32 = 2;
 pub const RECOVERABILITY_RESPONSE_VERSION: u32 = 1;
+/// Version of the `SettlementCallerCapability` response shape.
+pub const SETTLEMENT_CAPABILITY_RESPONSE_VERSION: u32 = 1;
 pub const COMMITMENT_DOMAIN_METADATA_RESPONSE_VERSION: u32 = 1;
 pub const RECEIPT_SCHEMA_VERSION: u32 = 1;
 pub const ASSET_POLICY_RESPONSE_VERSION: u32 = 1;
@@ -1320,6 +1323,54 @@ impl UptoSessionContract {
             buyer_refund,
             is_expired,
             rejection_reason,
+        }
+    }
+
+    /// Reports whether `caller` could settle `session_id` at the current ledger.
+    ///
+    /// Read-only and authorization-free. Session checks are the same ones
+    /// `preview_settle` applies to the full session cap. The result is a snapshot,
+    /// not an authorization: `settle` still requires the stored seller's signature.
+    pub fn get_settlement_caller_capability(
+        env: Env,
+        session_id: BytesN<32>,
+        caller: Address,
+    ) -> SettlementCallerCapability {
+        let current_ledger = env.ledger().sequence();
+        let Some(session) = storage::read_session(&env, &session_id) else {
+            return SettlementCallerCapability {
+                response_version: SETTLEMENT_CAPABILITY_RESPONSE_VERSION,
+                session_id,
+                caller,
+                caller_role: SettlementCallerRole::Unknown,
+                can_settle: false,
+                rejection_reason: SettlementRejectionReason::NotFound,
+                max_settleable_amount: 0,
+                expires_at_ledger: 0,
+                current_ledger,
+            };
+        };
+
+        let caller_role = if caller == session.seller {
+            SettlementCallerRole::Seller
+        } else if caller == session.buyer {
+            SettlementCallerRole::Buyer
+        } else {
+            SettlementCallerRole::Unrelated
+        };
+        let preview = Self::preview_settle(env, session_id.clone(), session.max_amount);
+        let can_settle = preview.eligible && caller_role == SettlementCallerRole::Seller;
+
+        SettlementCallerCapability {
+            response_version: SETTLEMENT_CAPABILITY_RESPONSE_VERSION,
+            session_id,
+            caller,
+            caller_role,
+            can_settle,
+            rejection_reason: preview.rejection_reason,
+            max_settleable_amount: if can_settle { session.max_amount } else { 0 },
+            expires_at_ledger: session.expires_at_ledger,
+            current_ledger,
         }
     }
 

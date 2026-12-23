@@ -28,6 +28,10 @@ mod storage_lifecycle_harness {
     include!("storage_lifecycle_test.rs");
 }
 
+mod settlement_capability_harness {
+    include!("settlement_capability_test.rs");
+}
+
 mod panic_free_regression_harness {
     include!("panic_free_test.rs");
 }
