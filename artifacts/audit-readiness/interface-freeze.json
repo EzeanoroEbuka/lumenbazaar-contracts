@@ -8,7 +8,7 @@
     },
     {
       "path": "contracts/upto-session/src/types.rs",
-      "sha256": "8ea7bb10324876def04e6f95a71d0b865453f638a8f94890088002d36dedc421"
+      "sha256": "b8e3e78475d4633e043028f1462af422c96142eca071c64b37809a9a3bddc2a5"
     },
     {
       "path": "contracts/upto-session/src/errors.rs",

@@ -60,6 +60,7 @@
     "get_session_terms_digest",
     "get_sessions_by_commitment",
     "get_sessions_page",
+    "get_settlement_caller_capability",
     "get_solvency",
     "get_terminal_evidence",
     "initialize",
