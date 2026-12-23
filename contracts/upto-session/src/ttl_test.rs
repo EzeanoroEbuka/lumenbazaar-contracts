@@ -12,11 +12,9 @@
 //   implements nor relies on.
 
 use super::*;
-use super::authorization_harness::auth_entry_with_expiration;
 use crate::storage::{DataKey, DEFAULT_TTL_THRESHOLD, TTL_EXTENSION_AMOUNT};
 use crate::validation::{MAX_ADMIN_ROTATION_DURATION_LEDGERS, MAX_SESSION_DURATION_LEDGERS};
 use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
-use soroban_sdk::testutils::{MockAuth, MockAuthInvoke};
 
 /// Ledger at which an entry written at ledger 0 has exactly `DEFAULT_TTL_THRESHOLD` ledgers left.
 const AT_THRESHOLD: u32 = TTL_EXTENSION_AMOUNT - DEFAULT_TTL_THRESHOLD;
@@ -56,6 +54,18 @@ impl Harness {
         }
     }
 
+    fn persistent_ttl(&self, key: &DataKey) -> u32 {
+        self.env.as_contract(&self.contract_id, || {
+            self.env.storage().persistent().get_ttl(key)
+        })
+    }
+
+    fn remove_persistent(&self, key: &DataKey) {
+        self.env.as_contract(&self.contract_id, || {
+            self.env.storage().persistent().remove(key)
+        });
+    }
+
     fn client(&self) -> UptoSessionContractClient<'_> {
         UptoSessionContractClient::new(&self.env, &self.contract_id)
     }
@@ -80,7 +90,6 @@ impl Harness {
             &expires_at_ledger,
             &BytesN::from_array(&self.env, &[7; 32]),
             &self.next_key(),
-            &unique_idempotency_key(&self.env),
         )
     }
 
@@ -194,11 +203,6 @@ fn instance_ttl_extension_boundary_is_exact_for_config_changes() {
     // Exactly at the threshold: the same call extends to the full amount.
     harness.ledger(AT_THRESHOLD);
     assert_eq!(harness.instance_ttl(), DEFAULT_TTL_THRESHOLD);
-    client.set_asset_max_session_amount(&harness.asset, &CAP);
-    assert_eq!(harness.instance_ttl(), TTL_EXTENSION_AMOUNT);
-    assert_eq!(
-        client.get_asset_max_session_amount(&harness.asset),
-        CAP
     client.set_asset_max_session_amount(&harness.asset, &(CAP * 2));
     assert_eq!(harness.instance_ttl(), TTL_EXTENSION_AMOUNT);
     assert_eq!(
@@ -522,7 +526,6 @@ fn lapsed_instance_config_fails_closed_for_admin_and_new_sessions_only() {
             &SESSION_EXPIRY,
             &BytesN::from_array(&harness.env, &[9; 32]),
             &harness.next_key(),
-            &unique_idempotency_key(&harness.env),
         ),
         Err(Ok(ContractError::NotInitialized))
     );
@@ -590,7 +593,6 @@ fn creation_and_rotation_expiry_windows_have_exact_bounds() {
             &expires_at_ledger,
             &hash,
             &harness.next_key(),
-            &unique_idempotency_key(&harness.env),
         )
     };
 
@@ -646,6 +648,18 @@ fn idempotency_retention_boundary_and_divergence_guarantees() {
         Some(session_id.clone())
     );
 
+    // While the record is live, retrying with the same parameters returns the identical session_id
+    let retried_id = client.create_session(
+        &harness.buyer,
+        &harness.seller,
+        &harness.asset,
+        &100,
+        &session_expiry,
+        &resource_hash,
+        &id_key,
+    );
+    assert_eq!(retried_id, session_id);
+
     // Initial TTLs
     let initial_session_ttl = harness.persistent_ttl(&session_key);
     let initial_id_ttl = harness.persistent_ttl(&storage_key);
@@ -668,23 +682,11 @@ fn idempotency_retention_boundary_and_divergence_guarantees() {
     assert_eq!(harness.persistent_ttl(&session_key), DEFAULT_TTL_THRESHOLD - 1);
     assert_eq!(harness.persistent_ttl(&storage_key), DEFAULT_TTL_THRESHOLD - 1);
 
-    // Extension: calling extend_ttl re-aligns retention for both session and idempotency
+    // `extend_ttl` renews the session only: a session does not store its idempotency key, so the
+    // record keeps its original retention.
     client.extend_ttl(&session_id);
     assert_eq!(harness.persistent_ttl(&session_key), TTL_EXTENSION_AMOUNT);
-    assert_eq!(harness.persistent_ttl(&storage_key), TTL_EXTENSION_AMOUNT);
-
-    // Ensure record and session retention cannot diverge unexpectedly:
-    // Retrying with the same parameters returns the identical session_id
-    let retried_id = client.create_session(
-        &harness.buyer,
-        &harness.seller,
-        &harness.asset,
-        &100,
-        &session_expiry,
-        &resource_hash,
-        &id_key,
-    );
-    assert_eq!(retried_id, session_id);
+    assert_eq!(harness.persistent_ttl(&storage_key), DEFAULT_TTL_THRESHOLD - 1);
 
     // Simulate entry lapse / expiry of idempotency record
     harness.remove_persistent(&storage_key);
@@ -701,7 +703,7 @@ fn idempotency_retention_boundary_and_divergence_guarantees() {
         &harness.seller,
         &harness.asset,
         &100,
-        &session_expiry,
+        &(AT_THRESHOLD + 1 + session_expiry),
         &resource_hash,
         &id_key,
     );
@@ -711,15 +713,31 @@ fn idempotency_retention_boundary_and_divergence_guarantees() {
 #[test]
 fn creation_and_expiry_extension_rollover_boundaries_reject_wrapped_ledgers() {
     use crate::storage::write_session;
-    use crate::validation::{
-        validate_create_session, validate_expiry_extension, MIN_ADMIN_ROTATION_DURATION_LEDGERS,
-    };
+    use crate::validation::{validate_expiry_extension, MIN_ADMIN_ROTATION_DURATION_LEDGERS};
 
     assert_eq!(MIN_ADMIN_ROTATION_DURATION_LEDGERS, 1);
 
     let harness = Harness::new();
     let client = harness.client();
     let hash = BytesN::from_array(&harness.env, &[9; 32]);
+    // Address normalization reads the current contract address, so it needs a contract frame.
+    // Open it at ledger 0 because the host cannot load entries near `u32::MAX`.
+    let validate_create_session = |env: &Env,
+                                   buyer: &Address,
+                                   seller: &Address,
+                                   asset: &Address,
+                                   amount: i128,
+                                   expires_at: u32,
+                                   resource: &BytesN<32>| {
+        let ledger = env.ledger().sequence();
+        env.ledger().set_sequence_number(0);
+        env.as_contract(&harness.contract_id, || {
+            env.ledger().set_sequence_number(ledger);
+            crate::validation::validate_create_session(
+                env, buyer, seller, asset, amount, expires_at, resource,
+            )
+        })
+    };
 
     // Pure validation bounds at u32::MAX and rollover-adjacent ledgers.
     let at_max_duration_start = u32::MAX - MAX_SESSION_DURATION_LEDGERS;
@@ -831,7 +849,7 @@ fn creation_and_expiry_extension_rollover_boundaries_reject_wrapped_ledgers() {
         &100,
         &2_000,
         &hash,
-        &unique_idempotency_key(&harness.env),
+        &next_idempotency_key(&harness.env),
     );
     let mut session = client.get_session(&sid);
     session.expires_at_ledger = u32::MAX - 1;
@@ -1067,7 +1085,7 @@ fn terminal_session_at_u32_max_expiry_boundary() {
         &250,
         &2_000,
         &hash,
-        &unique_idempotency_key(&harness.env),
+        &next_idempotency_key(&harness.env),
     );
     let mut session = client.get_session(&sid);
     session.expires_at_ledger = u32::MAX;

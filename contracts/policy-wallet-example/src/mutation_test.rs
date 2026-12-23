@@ -52,9 +52,7 @@ fn make_policy(
     valid_until_ledger: u32,
 ) -> SpendingPolicy {
     SpendingPolicy {
-        revision: 0,
         agent: agent.clone(),
-        revision: 0,
         max_amount_per_payment: max_per_payment,
         max_amount_per_day: max_per_day,
         max_authorizations_per_day: 100,
@@ -96,11 +94,11 @@ fn set_policy_with_owner_auth(
             invoke: &MockAuthInvoke {
                 contract: contract_id,
                 fn_name: "set_policy",
-                args: (policy.clone(), 0_u32).into_val(env),
+                args: (policy.clone(), rev).into_val(env),
                 sub_invokes: &[],
             },
         }])
-        .set_policy(&policy, &0);
+        .set_policy(&policy, &rev);
 }
 
 #[allow(clippy::too_many_arguments)]

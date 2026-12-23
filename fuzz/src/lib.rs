@@ -18,16 +18,21 @@
 pub mod input;
 
 mod amount;
+pub mod differential;
+pub mod lifecycle;
 mod multi_asset;
 mod policy;
 mod session;
 
 pub use amount::token_amount;
+pub use differential::{differential, DiffTraceV1, ReplayFixture};
+pub use lifecycle::{lifecycle, LifecycleGenerator, LifecycleOp};
 pub use multi_asset::multi_asset;
 pub use policy::policy;
 pub use session::{create, settle, transitions};
 
 use core::fmt::Debug;
+use soroban_sdk::{BytesN, Env};
 
 /// Default ledger sequence for targets that do not fuzz it.
 pub const DEFAULT_LEDGER: u32 = 1_000;
@@ -61,6 +66,14 @@ pub(crate) fn defined<T, E, C: Debug, I: Debug>(
         Ok(Err(conversion)) => panic!("undecodable contract result: {conversion:?}"),
         Err(Err(invoke)) => panic!("host failure instead of a contract error: {invoke:?}"),
     }
+}
+
+/// Fresh, deterministic idempotency key for each session-creation attempt in a sequence.
+pub(crate) fn attempt_key(env: &Env, attempts: &mut u64) -> BytesN<32> {
+    *attempts += 1;
+    let mut bytes = [0u8; 32];
+    bytes[24..].copy_from_slice(&attempts.to_be_bytes());
+    BytesN::from_array(env, &bytes)
 }
 
 /// Parses a seed file: hex digits, with whitespace ignored and `#` starting a comment.

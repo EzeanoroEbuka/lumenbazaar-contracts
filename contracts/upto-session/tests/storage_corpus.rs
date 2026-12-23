@@ -48,7 +48,8 @@ const ASSET_B: &str = "CBOFYXC4LROFYXC4LROFYXC4LROFYXC4LROFYXC4LROFYXC4LROFZ7GH"
 
 /// Exhaustive mapping of every `DataKey` variant to its canonical corpus name
 /// and storage tier. Adding a new `DataKey` variant forces a compile error here
-/// until a synthetic vector is added to the corpus.
+/// until the key is classified here and either given a corpus vector or listed in
+/// `KEYS_ADDED_AFTER_CORPUS_LOCK`.
 fn key_metadata(key: &DataKey) -> (&'static str, &'static str) {
     match key {
         DataKey::Admin => ("Admin", "instance"),
@@ -73,8 +74,26 @@ fn key_metadata(key: &DataKey) -> (&'static str, &'static str) {
         DataKey::BuyerExposureCeiling(_) => ("BuyerExposureCeiling", "instance"),
         DataKey::BuyerExposure(_, _) => ("BuyerExposure", "persistent"),
         DataKey::Idempotency(_, _) => ("Idempotency", "persistent"),
+        DataKey::InitConfigDigest => ("InitConfigDigest", "instance"),
+        DataKey::SessionStateCount(_) => ("SessionStateCount", "instance"),
+        DataKey::SessionIndex(_) => ("SessionIndex", "persistent"),
+        DataKey::BuyerTotalSessions(_) => ("BuyerTotalSessions", "persistent"),
+        DataKey::SellerSessionStateCount(_, _) => ("SellerSessionStateCount", "persistent"),
+        DataKey::CommitmentIndex(_) => ("CommitmentIndex", "persistent"),
     }
 }
+
+/// Additive keys introduced while layout 3 was current but after its corpus was
+/// locked. A locked corpus is immutable, so these have no committed vector yet;
+/// they must move to `ALL_KEY_VARIANTS` with the next layout version's corpus.
+const KEYS_ADDED_AFTER_CORPUS_LOCK: &[&str] = &[
+    "InitConfigDigest",
+    "SessionStateCount",
+    "SessionIndex",
+    "BuyerTotalSessions",
+    "SellerSessionStateCount",
+    "CommitmentIndex",
+];
 
 const ALL_KEY_VARIANTS: &[&str] = &[
     "Admin",
@@ -647,6 +666,12 @@ fn storage_corpus_covers_every_data_key_variant() {
     assert_eq!(
         covered, expected,
         "storage corpus must cover every DataKey variant in instance and persistent storage"
+    );
+    assert!(
+        KEYS_ADDED_AFTER_CORPUS_LOCK
+            .iter()
+            .all(|name| !covered.contains(*name)),
+        "a key with a corpus vector must be listed in ALL_KEY_VARIANTS"
     );
 }
 

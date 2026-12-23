@@ -103,6 +103,15 @@
 
 ### Fixed
 
+- Repair merge damage that stopped `develop` from compiling: restore duplicated and interleaved test
+  code, rewire the `lifecycle` and `differential` fuzz modules, shorten two `upto-session` query names
+  that exceeded Soroban's 32-character limit (`get_session_terms_digest`,
+  `get_session_age_distribution`), return a tuple-variant `AdminRotationStatus`, replace five forbidden
+  `unwrap()` calls, and drop `get_storage_ttl_health`, which contracts cannot implement on-chain.
+  Compatibility: no released or generated interface contained the renamed, reshaped or removed items,
+  because `develop` did not build. Storage, authorization, event and liability behavior is unchanged.
+  Migration: none. Details in `docs/validation-repairs.md`.
+
 - Decrement per-buyer active exposure in `reduce_session_cap` alongside escrow liability and
   per-seller exposure, and return `ContractError::SessionNotFound` when querying
   `get_terminal_evidence` for an unknown session.

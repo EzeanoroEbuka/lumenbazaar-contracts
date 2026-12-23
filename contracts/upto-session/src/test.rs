@@ -101,14 +101,6 @@ fn asset_policy(asset: &Address, max_session_amount: i128) -> AssetPolicy {
     }
 }
 
-fn next_idempotency_key(env: &Env) -> BytesN<32> {
-    static NEXT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(1);
-    let n = NEXT.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-    let mut bytes = [0u8; 32];
-    bytes[..8].copy_from_slice(&n.to_be_bytes());
-    BytesN::from_array(env, &bytes)
-}
-
 fn create_adversarial_token(env: &Env, buyer: &Address, amount: i128) -> Address {
     let admin = Address::generate(env);
     let token_id = env.register(AdversarialTokenContract, ());
@@ -650,7 +642,6 @@ fn public_interface_is_callable() {
                 max_amount: 100,
                 expires_at_ledger: 10,
                 resource_hash: &resource_hash,
-                idempotency_key: &idempotency_key,
                 sequence: 0,
                 idempotency_key: &idempotency_key,
             },
@@ -2321,7 +2312,7 @@ fn settle_requires_seller_auth() {
     let usage_hash = BytesN::from_array(&env, &[9; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -2361,7 +2352,7 @@ fn settle_rejects_wrong_seller_auth() {
     let usage_hash = BytesN::from_array(&env, &[38; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -2419,7 +2410,7 @@ fn settle_rejects_finalized_sessions() {
     let cancelled_id = BytesN::from_array(&env, &[11; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: settled_id.clone(),
@@ -2438,8 +2429,9 @@ fn settle_rejects_finalized_sessions() {
                 resource_scheme_version: 1,
                 usage_scheme_version: Some(1),
             },
-        );
-        let _ = storage::write_session(
+        )
+        .unwrap();
+        storage::write_session(
             &env,
             &Session {
                 id: cancelled_id.clone(),
@@ -3663,7 +3655,7 @@ fn cancel_requires_buyer_auth() {
     let resource_hash = BytesN::from_array(&env, &[2; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -3716,7 +3708,7 @@ fn cancel_rejects_already_settled_session() {
     let usage_hash = BytesN::from_array(&env, &[21; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -3758,7 +3750,7 @@ fn cancel_rejects_already_cancelled_session() {
     let resource_hash = BytesN::from_array(&env, &[23; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -3896,7 +3888,7 @@ fn reject_requires_seller_auth() {
     let resource_hash = BytesN::from_array(&env, &[83; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -4243,7 +4235,7 @@ fn preview_settle_detects_undercollateralized_escrow() {
     let session_id = BytesN::from_array(&env, &[93; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -4312,7 +4304,7 @@ fn extend_ttl_rejects_cancelled_sessions() {
     let resource_hash = BytesN::from_array(&env, &[27; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -4354,7 +4346,7 @@ fn extend_ttl_rejects_settled_sessions() {
     let usage_hash = BytesN::from_array(&env, &[30; 32]);
 
     env.as_contract(&contract_id, || {
-        let _ = storage::write_session(
+        storage::write_session(
             &env,
             &Session {
                 id: session_id.clone(),
@@ -5131,7 +5123,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &1_000,
         &100,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
 
     // 1. Valid reduction preview (1,000 -> 600)
@@ -5251,7 +5243,7 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &500,
         &50,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     env.ledger().set_sequence_number(55);
     let expired_preview = client.preview_reduce_session_cap(&exp_id, &300);
@@ -5276,11 +5268,13 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &200,
         &60,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     client.settle(&s_id, &100, &usage_hash);
     assert_eq!(
-        client.preview_reduce_session_cap(&s_id, &50).rejection_reason,
+        client
+            .preview_reduce_session_cap(&s_id, &50)
+            .rejection_reason,
         CapReductionRejectionReason::AlreadySettled
     );
 
@@ -5291,11 +5285,13 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &200,
         &60,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     client.cancel(&c_id);
     assert_eq!(
-        client.preview_reduce_session_cap(&c_id, &50).rejection_reason,
+        client
+            .preview_reduce_session_cap(&c_id, &50)
+            .rejection_reason,
         CapReductionRejectionReason::AlreadyCancelled
     );
 
@@ -5306,11 +5302,13 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
         &200,
         &60,
         &resource_hash,
-        &unique_idempotency_key(&env),
+        &next_idempotency_key(&env),
     );
     client.reject(&r_id);
     assert_eq!(
-        client.preview_reduce_session_cap(&r_id, &50).rejection_reason,
+        client
+            .preview_reduce_session_cap(&r_id, &50)
+            .rejection_reason,
         CapReductionRejectionReason::AlreadyRejected
     );
 
@@ -5320,9 +5318,18 @@ fn preview_reduce_session_cap_calculates_exact_refund_and_exposure_reduction() {
     let buyer_exposure_before = client.get_buyer_exposure(&buyer, &asset);
 
     client.reduce_session_cap(&session_id, &600);
-    assert_eq!(token.balance(&buyer), balance_before + preview.refund_amount);
-    assert_eq!(client.get_escrow_liability(&asset), liability_before - preview.exposure_reduction);
-    assert_eq!(client.get_buyer_exposure(&buyer, &asset), buyer_exposure_before - preview.exposure_reduction);
+    assert_eq!(
+        token.balance(&buyer),
+        balance_before + preview.refund_amount
+    );
+    assert_eq!(
+        client.get_escrow_liability(&asset),
+        liability_before - preview.exposure_reduction
+    );
+    assert_eq!(
+        client.get_buyer_exposure(&buyer, &asset),
+        buyer_exposure_before - preview.exposure_reduction
+    );
 }
 
 #[test]
@@ -5416,7 +5423,7 @@ fn creation_pause_requires_admin_and_fails_closed_before_transfer() {
 }
 
 #[test]
-fn solvency_query_reports_ordered_mixed_health_with_defined_edge_cases() {
+fn creation_pause_rejects_repeated_calls_and_resume_restores_creation() {
     let env = Env::default();
     env.mock_all_auths_allowing_non_root_auth();
     let contract_id = env.register(UptoSessionContract, ());

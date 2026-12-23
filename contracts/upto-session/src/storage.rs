@@ -748,7 +748,9 @@ pub fn write_session_index(env: &Env, sequence: u64, session_id: &BytesN<32>) {
 }
 
 pub fn read_session_index(env: &Env, sequence: u64) -> Option<BytesN<32>> {
-    env.storage().persistent().get(&DataKey::SessionIndex(sequence))
+    env.storage()
+        .persistent()
+        .get(&DataKey::SessionIndex(sequence))
 }
 
 pub fn extend_session_and_liability_ttl(env: &Env, session: &Session) {

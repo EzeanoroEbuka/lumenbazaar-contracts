@@ -248,7 +248,6 @@ fn run_sequence(actions: &[Action]) -> Outcome {
         &EXPIRES_AT,
         &BytesN::from_array(&env, &[41; 32]),
         &BytesN::from_array(&env, &[42; 32]),
-        &unique_idempotency_key(&env),
     );
 
     let mut model = Model {
@@ -609,7 +608,7 @@ fn setup_explicit_auth_session() -> ExplicitSessionSetup {
     );
 
     let resource_hash = BytesN::from_array(&env, &[0x44; 32]);
-    let idempotency_key = unique_idempotency_key(&env);
+    let idempotency_key = next_idempotency_key(&env);
     let session_id = client
         .mock_auths(&[MockAuth {
             address: &buyer,

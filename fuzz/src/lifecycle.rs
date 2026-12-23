@@ -5,7 +5,7 @@
 //!
 //! On failure, the seed and minimal reduced/shrunk sequence are reported.
 
-use crate::SplitMix64;
+use crate::{attempt_key, SplitMix64};
 use core::fmt::Debug;
 use serde::{Deserialize, Serialize};
 use soroban_sdk::{
@@ -422,6 +422,7 @@ fn execute_lifecycle_sequence(ops: &[LifecycleOp]) {
     let mut sessions: Vec<BytesN<32>> = Vec::new();
     let mut current_admin = admin.clone();
 
+    let mut create_attempts = 0u64;
     for op in ops {
         match op {
             LifecycleOp::CreateSession {
@@ -449,6 +450,7 @@ fn execute_lifecycle_sequence(ops: &[LifecycleOp]) {
                     AmountKind::OverCap => INITIAL_CAP + 1,
                 };
                 let expires_at = current_ledger + duration_ledgers;
+                let idempotency_key = attempt_key(&env, &mut create_attempts);
 
                 let res = client
                     .mock_auths(&[MockAuth {
@@ -463,6 +465,7 @@ fn execute_lifecycle_sequence(ops: &[LifecycleOp]) {
                                 amount,
                                 expires_at,
                                 resource_hash.clone(),
+                                idempotency_key.clone(),
                             )
                                 .into_val(&env),
                             sub_invokes: &[MockAuthInvoke {
@@ -473,7 +476,15 @@ fn execute_lifecycle_sequence(ops: &[LifecycleOp]) {
                             }],
                         },
                     }])
-                    .try_create_session(&caller, s, a, &amount, &expires_at, &resource_hash);
+                    .try_create_session(
+                        &caller,
+                        s,
+                        a,
+                        &amount,
+                        &expires_at,
+                        &resource_hash,
+                        &idempotency_key,
+                    );
 
                 if let Ok(Ok(sid)) = res {
                     sessions.push(sid);

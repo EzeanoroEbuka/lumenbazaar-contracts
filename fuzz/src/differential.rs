@@ -7,6 +7,7 @@
 //!
 //! Mismatches emit a standalone replay fixture (versioned JSON and hex) and panic.
 
+use crate::attempt_key;
 use core::fmt::Debug;
 use escrow_model::{Action, Rejection, State, Status};
 use serde::{Deserialize, Serialize};
@@ -296,6 +297,7 @@ pub fn run_differential_trace(trace: &DiffTraceV1) {
     let reason_hash = BytesN::from_array(&env, &[33; 32]);
 
     let mut model_state = State::default();
+    let mut create_attempts = 0u64;
     let mut current_session_id: Option<BytesN<32>> = None;
 
     let resolve_caller = |caller_id: u8| -> Address {
@@ -353,6 +355,7 @@ pub fn run_differential_trace(trace: &DiffTraceV1) {
             } => {
                 let cap_amount = i128::from(cap) * SCALE;
                 let expires_at = escrow_model::EXPIRY_LEDGER as u32;
+                let idempotency_key = attempt_key(&env, &mut create_attempts);
                 let caller = buyer.clone();
                 let auth_addr = if buyer_authorized {
                     buyer.clone()
@@ -372,6 +375,7 @@ pub fn run_differential_trace(trace: &DiffTraceV1) {
                                 cap_amount,
                                 expires_at,
                                 resource_hash.clone(),
+                                idempotency_key.clone(),
                             )
                                 .into_val(&env),
                             sub_invokes: &[MockAuthInvoke {
@@ -390,6 +394,7 @@ pub fn run_differential_trace(trace: &DiffTraceV1) {
                         &cap_amount,
                         &expires_at,
                         &resource_hash,
+                        &idempotency_key,
                     );
                 match res {
                     Ok(Ok(id)) => {
