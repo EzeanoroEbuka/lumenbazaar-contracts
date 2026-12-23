@@ -52,6 +52,7 @@ const requiredMethods = [
   "get_escrow_liability",
   "get_solvency",
   "settle",
+  "get_settlement_caller_capability",
   "preview_settle",
   "cancel",
   "reject",
