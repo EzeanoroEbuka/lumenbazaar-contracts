@@ -38,6 +38,9 @@ export const EXPECTED_EVENT_LAYOUT = {
   CreationPaused: {
     prefix: "creation_paused", topic: "admin", topicType: "address", version: 3,
   },
+  AdminPauseTransitioned: {
+    prefix: "admin_pause_transitioned", topic: "admin", topicType: "address", version: 1,
+  },
   CreationResumed: {
     prefix: "creation_resumed", topic: "admin", topicType: "address", version: 3,
   },

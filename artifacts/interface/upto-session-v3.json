@@ -52,6 +52,7 @@
     "get_seller_session_counts",
     "get_seller_settlement_volume",
     "get_session",
+    "get_session_age_distribution",
     "get_session_batch",
     "get_session_state_counts",
     "get_session_status",
@@ -87,6 +88,47 @@
     "settle"
   ],
   "events": [
+    {
+      "name": "AdminPauseTransitioned",
+      "prefixTopics": [
+        "admin_pause_transitioned"
+      ],
+      "fields": [
+        {
+          "name": "admin",
+          "location": "topic_list",
+          "type": "address"
+        },
+        {
+          "name": "previous_state",
+          "location": "data",
+          "type": {
+            "udt": {
+              "name": "OperationalState"
+            }
+          }
+        },
+        {
+          "name": "new_state",
+          "location": "data",
+          "type": {
+            "udt": {
+              "name": "OperationalState"
+            }
+          }
+        },
+        {
+          "name": "transition_ledger",
+          "location": "data",
+          "type": "u32"
+        },
+        {
+          "name": "event_version",
+          "location": "data",
+          "type": "u32"
+        }
+      ]
+    },
     {
       "name": "AdminRotationAccepted",
       "prefixTopics": [

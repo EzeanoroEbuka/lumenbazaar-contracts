@@ -53,10 +53,11 @@ const methods = spec
   .map((entry) => entry.function_v0.name)
   .sort(compareAscii);
 
-if (events.length !== 24 || errorEntry === undefined) {
-  throw new Error("Expected twenty-four public events and ContractError in the canonical spec.");
+if (events.length !== 25 || errorEntry === undefined) {
+  throw new Error("Expected twenty-five public events and ContractError in the canonical spec.");
 }
 const expectedEventNames = [
+  "AdminPauseTransitioned",
   "AdminRotationAccepted",
   "AdminRotationCancelled",
   "AdminRotationProposed",
