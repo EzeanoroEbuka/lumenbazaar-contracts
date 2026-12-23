@@ -223,6 +223,18 @@ version, or domain label produces an intentionally different digest.
 The v3 session payload ends with the 32-byte `idempotency_key`; the TypeScript
 `deriveSessionId` helper requires it as `idempotencyKey`.
 
+### Migrating from stale v3 artifacts
+
+Unreleased v3 bindings and error tables generated before December 2026 did not match the
+contract source. The contract itself did not change. If you used them:
+
+- Regenerate or upgrade the bindings.
+- Replace any stored mapping of numeric error codes 38 through 60 with the table in
+  [Stable Errors](#stable-errors), and add codes 61 through 64. Relabel logs decoded by name
+  with the old map; the raw numeric codes in them are correct.
+- Handle `SettlementRejectionReason::UnsupportedScheme`, which `preview_settle` can return.
+  Treat it as not settleable.
+
 ### Encoding compatibility vectors
 
 `artifacts/backend-handoff/encoding-vectors.v1.json` is the versioned,
@@ -259,7 +271,7 @@ Every `Session` record includes audit ledger metadata and explicit commitment sc
 - `resource_scheme_version: u32`: Set to `1` (the currently supported resource scheme).
 - `usage_scheme_version: Option<u32>`: `None` while open/cancelled/recovered; set to `Some(1)` upon settlement.
 
-Unsupported commitment scheme versions are rejected with `UnsupportedCommitmentScheme` (code 41) before any state or token balance changes occur.
+Unsupported commitment scheme versions are rejected with `UnsupportedCommitmentScheme` (code 60) before any state or token balance changes occur.
 
 ## V1 To V2 Compatibility
 
@@ -313,29 +325,33 @@ codes 23 through 32 without changing the earlier mappings.
 | 35 | `AssetLiabilityOutstanding` | Settle, cancel, or recover every open session before removal. |
 | 36 | `CreationPaused` | New sessions are paused by the administrator; surface the operational state and stop submitting `create_session`. |
 | 37 | `OperationalStateUnchanged` | The requested pause or resume already matches the current operational state; refresh `get_configuration` instead of retrying. |
-| 38 | `CapIncreasePending` | A cap increase proposal is already pending or an immediate cap increase was attempted. |
-| 39 | `CapIncreaseNotReady` | Cannot accept proposal before the configured activation ledger. |
-| 40 | `CapIncreaseNotFound` | Proposal does not exist or was already cancelled/accepted. |
-| 41 | `CapIncreaseExpired` | Cannot accept proposal at or after the expiration ledger. |
-| 42 | `InvalidCapIncreaseDelay` | Activation or expiration delay violates minimum (100) or maximum (17,280) ledgers. |
-| 43 | `UnsupportedCommitmentScheme` | Commitment scheme version is unsupported by the contract. |
-| 44 | `SellerExposureCeilingExceeded` | New session would exceed the configured per-seller open escrow ceiling for the asset. |
-| 45 | `SellerExposureCeilingNotConfigured` | No per-seller open escrow ceiling is configured for the asset. |
-| 46 | `BuyerOpenSessionsExceeded` | Buyer has reached the configured maximum concurrent open session count. |
-| 47 | `InvalidSessionCountLimit` | Session count limit must be strictly positive. |
-| 48 | `SellerOpenSessionsExceeded` | Seller has reached the configured maximum concurrent open session count. |
-| 49 | `InvalidCapReduction` | Reduced session cap must be positive, at least the asset minimum, and strictly below the current cap. |
-| 50 | `SessionRejected` | Treat as finalized by seller rejection; do not settle or cancel. |
-| 51 | `AssetAlreadyActive` | Asset is already active; do not re-activate. |
-| 52 | `AssetDeprecated` | Asset is deprecated; new sessions cannot be created for it. |
-| 53 | `AssetLimitReached` | Active and deprecated assets have reached `MAX_SUPPORTED_ASSETS` (16). |
-| 54 | `AssetExposureCeilingExceeded` | New session would exceed the asset's aggregate escrow liability ceiling. |
-| 55 | `InvalidExposureCeiling` | Exposure ceiling must be positive and compatible with the asset's session cap and current liability. |
-| 56 | `ExposureCeilingNotConfigured` | Exposure ceiling is not configured for the asset. |
-| 57 | `BuyerExposureCeilingExceeded` | New session would exceed the per-buyer open escrow ceiling for the asset. |
-| 58 | `BuyerExposureUnderflow` | Stop and investigate per-buyer exposure accounting. |
-| 59 | `SequenceExhausted` | Contract session sequence counter reached `u64::MAX`; rotate to a replacement deployment. |
-| 60 | `IdempotencyConflict` | Idempotency key was already used by the same buyer with different session parameters. |
+| 38 | `AssetAlreadyActive` | Asset is already active; do not re-activate. |
+| 39 | `AssetDeprecated` | Asset is deprecated; new sessions cannot be created for it. |
+| 40 | `AssetLimitReached` | Active and deprecated assets have reached `MAX_SUPPORTED_ASSETS` (16). |
+| 41 | `AssetExposureCeilingExceeded` | New session would exceed the asset's aggregate escrow liability ceiling. |
+| 42 | `InvalidExposureCeiling` | Exposure ceiling must be positive and compatible with the asset's session cap and current liability. |
+| 43 | `ExposureCeilingNotConfigured` | Exposure ceiling is not configured for the asset. |
+| 44 | `BuyerExposureCeilingExceeded` | New session would exceed the per-buyer open escrow ceiling for the asset. |
+| 45 | `BuyerExposureUnderflow` | Stop and investigate per-buyer exposure accounting. |
+| 46 | `SequenceExhausted` | Contract session sequence counter reached `u64::MAX`; rotate to a replacement deployment. |
+| 47 | `IdempotencyConflict` | Idempotency key was already used by the same buyer with different session parameters. |
+| 48 | `SellerExposureCeilingExceeded` | New session would exceed the configured per-seller open escrow ceiling for the asset. |
+| 49 | `SellerExposureCeilingNotConfigured` | No per-seller open escrow ceiling is configured for the asset. |
+| 50 | `BuyerOpenSessionsExceeded` | Buyer has reached the configured maximum concurrent open session count. |
+| 51 | `InvalidSessionCountLimit` | Session count limit must be strictly positive. |
+| 52 | `SellerOpenSessionsExceeded` | Seller has reached the configured maximum concurrent open session count. |
+| 53 | `InvalidCapReduction` | Reduced session cap must be positive, at least the asset minimum, and strictly below the current cap. |
+| 54 | `SessionRejected` | Treat as finalized by seller rejection; do not settle or cancel. |
+| 55 | `CapIncreasePending` | A cap increase proposal is already pending or an immediate cap increase was attempted. |
+| 56 | `CapIncreaseNotReady` | Cannot accept proposal before the configured activation ledger. |
+| 57 | `CapIncreaseNotFound` | Proposal does not exist or was already cancelled/accepted. |
+| 58 | `CapIncreaseExpired` | Cannot accept proposal at or after the expiration ledger. |
+| 59 | `InvalidCapIncreaseDelay` | Activation or expiration delay violates minimum (100) or maximum (17,280) ledgers. |
+| 60 | `UnsupportedCommitmentScheme` | Commitment scheme version is unsupported by the contract. |
+| 61 | `CounterOverflow` | A bounded contract counter would overflow. Stop and investigate accounting; do not retry unchanged. |
+| 62 | `CounterUnderflow` | A bounded contract counter would drop below zero. Stop and investigate accounting; do not retry unchanged. |
+| 63 | `CommitmentIndexFull` | The resource commitment already indexes the maximum number of sessions (8). Use a different commitment. |
+| 64 | `InvalidStateTransition` | The requested session state change is not allowed from the current state. Refresh the session before acting. |
 
 ## Hash Inputs
 

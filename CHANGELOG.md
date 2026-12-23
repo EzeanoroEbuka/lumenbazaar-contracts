@@ -95,6 +95,13 @@
 
 ### Breaking
 
+- Bring the published error codes, interface fixture, specs and TypeScript bindings back in line with
+  the contract source. Codes 38 through 60 were listed in the wrong order, 61 through 64 were missing,
+  and `SettlementRejectionReason::UnsupportedScheme` was absent from the committed spec.
+  Compatibility: breaking for consumers of the stale unreleased v3 bindings or error table; contract
+  behavior and contract error codes are unchanged.
+  Migration: [stale v3 artifacts](docs/backend-integration-handoff.md).
+
 - Reconcile the unreleased v3 generated interface with merged contract source, including
   administrative reason commitments and the completed feature definitions.
   Compatibility: breaking for consumers of stale unreleased v3 bindings; released v2
