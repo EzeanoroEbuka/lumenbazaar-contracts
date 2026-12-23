@@ -145,6 +145,17 @@ pub struct CreationResumed {
     pub event_version: u32,
 }
 
+/// Evidence that `buyer` authorized one recovery with `nonce`, which is now spent.
+/// Emitted after `SessionRecovered` in the same invocation.
+#[contractevent]
+pub struct SessionRecoveryAuthorized {
+    #[topic]
+    pub session_id: BytesN<32>,
+    pub buyer: Address,
+    pub nonce: u64,
+    pub event_version: u32,
+}
+
 #[contractevent]
 pub struct SurplusRecovered {
     #[topic]
@@ -473,6 +484,21 @@ pub fn publish_creation_resumed(env: &Env, admin: &Address) {
     CreationResumed {
         admin: admin.clone(),
         event_version: 3,
+    }
+    .publish(env);
+}
+
+pub fn publish_session_recovery_authorized(
+    env: &Env,
+    session_id: &BytesN<32>,
+    buyer: &Address,
+    nonce: u64,
+) {
+    SessionRecoveryAuthorized {
+        session_id: session_id.clone(),
+        buyer: buyer.clone(),
+        nonce,
+        event_version: 1,
     }
     .publish(env);
 }

@@ -52,6 +52,8 @@ const requiredMethods = [
   "get_escrow_liability",
   "get_solvency",
   "settle",
+  "recover_expired_with_nonce",
+  "get_recovery_nonce",
   "preview_settle",
   "cancel",
   "reject",

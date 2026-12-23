@@ -70,6 +70,7 @@ export const CONTRACT_ERROR_CODES = {
   CounterUnderflow: 62,
   CommitmentIndexFull: 63,
   InvalidStateTransition: 64,
+  InvalidRecoveryNonce: 65,
 } as const;
 
 export type ContractErrorName = keyof typeof CONTRACT_ERROR_CODES;

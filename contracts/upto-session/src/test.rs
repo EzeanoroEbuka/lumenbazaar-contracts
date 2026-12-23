@@ -28,6 +28,10 @@ mod storage_lifecycle_harness {
     include!("storage_lifecycle_test.rs");
 }
 
+mod recovery_nonce_harness {
+    include!("recovery_nonce_test.rs");
+}
+
 mod panic_free_regression_harness {
     include!("panic_free_test.rs");
 }
@@ -5855,6 +5859,15 @@ fn lifecycle_events_expose_indexable_topics_and_versions() {
         events::publish_creation_resumed(&env, &admin)
     });
     assert_indexable_event(&env, &contract_id, "creation_resumed", false, 3);
+    env.as_contract(&contract_id, || {
+        events::publish_session_recovery_authorized(
+            &env,
+            &BytesN::from_array(&env, &[7; 32]),
+            &admin,
+            0,
+        )
+    });
+    assert_indexable_event(&env, &contract_id, "session_recovery_authorized", true, 1);
 }
 
 #[test]

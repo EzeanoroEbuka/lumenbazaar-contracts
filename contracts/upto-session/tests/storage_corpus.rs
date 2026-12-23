@@ -80,6 +80,7 @@ fn key_metadata(key: &DataKey) -> (&'static str, &'static str) {
         DataKey::BuyerTotalSessions(_) => ("BuyerTotalSessions", "persistent"),
         DataKey::SellerSessionStateCount(_, _) => ("SellerSessionStateCount", "persistent"),
         DataKey::CommitmentIndex(_) => ("CommitmentIndex", "persistent"),
+        DataKey::RecoveryNonce(_) => ("RecoveryNonce", "persistent"),
     }
 }
 
@@ -93,6 +94,7 @@ const KEYS_ADDED_AFTER_CORPUS_LOCK: &[&str] = &[
     "BuyerTotalSessions",
     "SellerSessionStateCount",
     "CommitmentIndex",
+    "RecoveryNonce",
 ];
 
 const ALL_KEY_VARIANTS: &[&str] = &[

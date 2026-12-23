@@ -516,6 +516,25 @@
     },
     {
       "contract": "upto-session",
+      "method": "recover_expired_with_nonce",
+      "required_signers": [
+        "buyer"
+      ],
+      "tree": {
+        "root": {
+          "contract": "upto-session",
+          "function": "recover_expired_with_nonce",
+          "args": [
+            "session_id",
+            "expected_nonce"
+          ]
+        },
+        "sub_invocations": []
+      },
+      "unauthorized_behavior": "fails_closed_zero_state_change"
+    },
+    {
+      "contract": "upto-session",
       "method": "extend_ttl",
       "required_signers": [
         "permissionless"

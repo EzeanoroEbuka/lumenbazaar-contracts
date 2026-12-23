@@ -70,9 +70,28 @@ pub enum DataKey {
     Idempotency(Address, BytesN<32>),
     // Persistent bounded list keyed by a versioned, domain-separated digest.
     CommitmentIndex(BytesN<32>),
+    // Persistent, one per buyer that has used an authorized recovery. Never removed.
+    RecoveryNonce(Address),
 }
 
 pub const MAX_COMMITMENT_INDEX_SESSIONS: u32 = 8;
+
+/// Next recovery-authorization nonce for `buyer`; `0` before the first use.
+pub fn read_recovery_nonce(env: &Env, buyer: &Address) -> u64 {
+    env.storage()
+        .persistent()
+        .get(&DataKey::RecoveryNonce(buyer.clone()))
+        .unwrap_or(0)
+}
+
+/// Stores the nonce and extends the entry to the full persistent TTL.
+pub fn write_recovery_nonce(env: &Env, buyer: &Address, nonce: u64) {
+    let key = DataKey::RecoveryNonce(buyer.clone());
+    env.storage().persistent().set(&key, &nonce);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, DEFAULT_TTL_THRESHOLD, TTL_EXTENSION_AMOUNT);
+}
 pub const SESSION_STATE_COUNTS_RESPONSE_VERSION: u32 = 1;
 
 pub fn write_storage_layout_version(env: &Env) {

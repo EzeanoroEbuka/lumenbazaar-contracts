@@ -1,7 +1,7 @@
 {
   "contractVersion": "0.3.0",
   "interfaceVersion": 3,
-  "sourceSpecSha256": "c095d8b36e24ed79d4e89d9f9510ad51f4f4cae2df8f6ee150330207506b6d3f",
+  "sourceSpecSha256": "8b4a53df14fd5c9c0f1c9a9d37ce4b5e213c6f2ebf5c57ca9ccff8bf7d2ddcf7",
   "methods": [
     "accept_admin",
     "accept_asset_cap_increase",
@@ -42,6 +42,7 @@
     "get_max_buyer_open_sessions",
     "get_max_seller_open_sessions",
     "get_recoverability",
+    "get_recovery_nonce",
     "get_resource_hash_length_policy",
     "get_seller_exposure",
     "get_seller_exposure_ceiling",
@@ -72,6 +73,7 @@
     "propose_asset_cap_increase",
     "recover_expired",
     "recover_expired_batch",
+    "recover_expired_with_nonce",
     "recover_surplus",
     "reduce_session_cap",
     "reject",
@@ -777,6 +779,38 @@
       ]
     },
     {
+      "name": "SessionRecoveryAuthorized",
+      "prefixTopics": [
+        "session_recovery_authorized"
+      ],
+      "fields": [
+        {
+          "name": "session_id",
+          "location": "topic_list",
+          "type": {
+            "bytes_n": {
+              "n": 32
+            }
+          }
+        },
+        {
+          "name": "buyer",
+          "location": "data",
+          "type": "address"
+        },
+        {
+          "name": "nonce",
+          "location": "data",
+          "type": "u64"
+        },
+        {
+          "name": "event_version",
+          "location": "data",
+          "type": "u32"
+        }
+      ]
+    },
+    {
       "name": "SessionRejected",
       "prefixTopics": [
         "session_rejected"
@@ -1154,6 +1188,10 @@
     {
       "name": "InvalidStateTransition",
       "value": 64
+    },
+    {
+      "name": "InvalidRecoveryNonce",
+      "value": 65
     }
   ]
 }

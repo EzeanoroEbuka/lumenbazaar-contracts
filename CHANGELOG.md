@@ -4,6 +4,12 @@
 
 ### Added
 
+- Add buyer-authorized session recovery to `upto-session`: `recover_expired_with_nonce`,
+  `get_recovery_nonce`, the `SessionRecoveryAuthorized` event and error 65 `InvalidRecoveryNonce` (#384).
+  Compatibility: additive; permissionless recovery is unchanged. Adds the persistent
+  `RecoveryNonce(buyer)` key, where a missing entry reads as `0`, so existing storage stays valid.
+  Migration: none.
+
 - Add read-only deployment account and network preflight command (`scripts/testnet/preflight-testnet.mjs`) reporting configuration, network, funding, and artifact readiness before build or deployment.
   Compatibility: additive deployment tooling; deployed contracts unchanged.
   Migration: none.
