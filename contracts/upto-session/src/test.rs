@@ -5786,11 +5786,21 @@ fn creation_pause_requires_admin_and_fails_closed_before_transfer() {
         .pause_creation();
     assert_eq!(
         env.events().all().filter_by_contract(&contract_id),
-        std::vec![events::CreationPaused {
-            admin: admin.clone(),
-            event_version: 3,
-        }
-        .to_xdr(&env, &contract_id)]
+        std::vec![
+            events::CreationPaused {
+                admin: admin.clone(),
+                event_version: 3,
+            }
+            .to_xdr(&env, &contract_id),
+            events::AdminPauseTransitioned {
+                admin: admin.clone(),
+                previous_state: OperationalState::Active,
+                new_state: OperationalState::Paused,
+                transition_ledger: 0,
+                event_version: 1,
+            }
+            .to_xdr(&env, &contract_id),
+        ]
     );
     assert_eq!(
         client.get_configuration().operational_state,
@@ -5842,11 +5852,21 @@ fn pause_and_resume_creation_rejects_repeated_state_transitions() {
     client.pause_creation();
     assert_eq!(
         env.events().all().filter_by_contract(&contract_id),
-        std::vec![events::CreationPaused {
-            admin: admin.clone(),
-            event_version: 3,
-        }
-        .to_xdr(&env, &contract_id)]
+        std::vec![
+            events::CreationPaused {
+                admin: admin.clone(),
+                event_version: 3,
+            }
+            .to_xdr(&env, &contract_id),
+            events::AdminPauseTransitioned {
+                admin: admin.clone(),
+                previous_state: OperationalState::Active,
+                new_state: OperationalState::Paused,
+                transition_ledger: 0,
+                event_version: 1,
+            }
+            .to_xdr(&env, &contract_id),
+        ]
     );
     assert_eq!(
         client.get_configuration().operational_state,
@@ -5874,11 +5894,21 @@ fn pause_and_resume_creation_rejects_repeated_state_transitions() {
     client.resume_creation();
     assert_eq!(
         env.events().all().filter_by_contract(&contract_id),
-        std::vec![events::CreationResumed {
-            admin: admin.clone(),
-            event_version: 3,
-        }
-        .to_xdr(&env, &contract_id)]
+        std::vec![
+            events::CreationResumed {
+                admin: admin.clone(),
+                event_version: 3,
+            }
+            .to_xdr(&env, &contract_id),
+            events::AdminPauseTransitioned {
+                admin: admin.clone(),
+                previous_state: OperationalState::Paused,
+                new_state: OperationalState::Active,
+                transition_ledger: 0,
+                event_version: 1,
+            }
+            .to_xdr(&env, &contract_id),
+        ]
     );
     assert_eq!(
         client.get_configuration().operational_state,
@@ -5985,6 +6015,117 @@ fn paused_creation_preserves_all_exit_paths() {
     // Read-only queries remain available even while paused.
     assert_eq!(client.get_escrow_liability(&asset), 0);
     assert_eq!(client.get_admin(), admin);
+}
+
+#[test]
+fn pause_transition_event_records_both_states_and_the_ledger() {
+    let env = Env::default();
+    env.mock_all_auths_allowing_non_root_auth();
+    let contract_id = env.register(UptoSessionContract, ());
+    let client = UptoSessionContractClient::new(&env, &contract_id);
+    let admin = Address::generate(&env);
+    let asset = create_test_asset(&env, &admin, 1);
+    initialize_for_asset(&env, &client, &admin, &asset);
+
+    let transition = |previous_state, new_state, transition_ledger| {
+        events::AdminPauseTransitioned {
+            admin: admin.clone(),
+            previous_state,
+            new_state,
+            transition_ledger,
+            event_version: 1,
+        }
+        .to_xdr(&env, &contract_id)
+    };
+
+    // Two full cycles: each accepted call emits its own ledger-stamped record.
+    for (paused_at, resumed_at) in [(10, 25), (25, 40)] {
+        env.ledger().set_sequence_number(paused_at);
+        client.pause_creation();
+        let events = env.events().all().filter_by_contract(&contract_id);
+        assert_eq!(
+            events.events().last(),
+            Some(&transition(
+                OperationalState::Active,
+                OperationalState::Paused,
+                paused_at
+            ))
+        );
+        assert_eq!(events.events().len(), 2);
+
+        env.ledger().set_sequence_number(resumed_at);
+        client.resume_creation();
+        let events = env.events().all().filter_by_contract(&contract_id);
+        assert_eq!(
+            events.events().last(),
+            Some(&transition(
+                OperationalState::Paused,
+                OperationalState::Active,
+                resumed_at
+            ))
+        );
+        assert_eq!(events.events().len(), 2);
+    }
+}
+
+#[test]
+fn rejected_pause_requests_emit_no_transition_and_keep_state() {
+    let env = Env::default();
+    env.mock_all_auths_allowing_non_root_auth();
+    let contract_id = env.register(UptoSessionContract, ());
+    let client = UptoSessionContractClient::new(&env, &contract_id);
+    let no_events = || {
+        env.events()
+            .all()
+            .filter_by_contract(&contract_id)
+            .events()
+            .is_empty()
+    };
+
+    // Not initialized.
+    assert_eq!(
+        client.try_pause_creation(),
+        Err(Ok(ContractError::NotInitialized))
+    );
+    assert!(no_events());
+
+    let admin = Address::generate(&env);
+    let asset = create_test_asset(&env, &admin, 1);
+    initialize_for_asset(&env, &client, &admin, &asset);
+    let state = || client.get_configuration().operational_state;
+
+    // Stale resume, then a replayed pause.
+    assert_eq!(
+        client.try_resume_creation(),
+        Err(Ok(ContractError::OperationalStateUnchanged))
+    );
+    assert!(no_events());
+    assert_eq!(state(), OperationalState::Active);
+
+    client.pause_creation();
+    assert_eq!(
+        client.try_pause_creation(),
+        Err(Ok(ContractError::OperationalStateUnchanged))
+    );
+    assert!(no_events());
+    assert_eq!(state(), OperationalState::Paused);
+
+    // Missing administrator authorization.
+    env.set_auths(&[]);
+    assert!(client.try_resume_creation().is_err());
+    assert!(no_events());
+    assert_eq!(state(), OperationalState::Paused);
+
+    // The reserved `Deprecated` state cannot be left through either entry point.
+    env.mock_all_auths_allowing_non_root_auth();
+    env.as_contract(&contract_id, || {
+        storage::write_operational_state(&env, &OperationalState::Deprecated)
+    });
+    for result in [client.try_pause_creation(), client.try_resume_creation()] {
+        assert_eq!(result, Err(Ok(ContractError::OperationalStateUnchanged)));
+    }
+    assert!(no_events());
+    assert_eq!(state(), OperationalState::Deprecated);
 }
 
 #[test]
@@ -6288,6 +6429,15 @@ fn lifecycle_events_expose_indexable_topics_and_versions() {
         events::publish_creation_resumed(&env, &admin)
     });
     assert_indexable_event(&env, &contract_id, "creation_resumed", false, 3);
+    env.as_contract(&contract_id, || {
+        events::publish_admin_pause_transitioned(
+            &env,
+            &admin,
+            OperationalState::Active,
+            OperationalState::Paused,
+        )
+    });
+    assert_indexable_event(&env, &contract_id, "admin_pause_transitioned", false, 1);
 }
 
 #[test]

@@ -16,7 +16,7 @@
     },
     {
       "path": "contracts/upto-session/src/events.rs",
-      "sha256": "2bfe8a9a0937aefe867e12ce7a911249e2ecc6b443be970428dcfb780d85a9d5"
+      "sha256": "a0884e140bbe8d4d1c78175fd3515ac3a3f17e4c54aa73f691ed57d0073950b7"
     },
     {
       "path": "artifacts/spec/upto-session.json",
@@ -32,7 +32,7 @@
     },
     {
       "path": "artifacts/interface/upto-session-v3.json",
-      "sha256": "b5c7a587c999e42f0f8ee3ae517cea1f9faf614ba634fc94100a97a0d63bf5ad"
+      "sha256": "0f3a3fc035d540f7bf563d29a20a851aad5f2e7dcb9ca9f26a208b23fc31e4e8"
     }
   ]
 }
