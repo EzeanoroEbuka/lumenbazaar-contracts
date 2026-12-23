@@ -32,6 +32,10 @@ mod panic_free_regression_harness {
     include!("panic_free_test.rs");
 }
 
+mod recovery_replay_harness {
+    include!("recovery_replay_test.rs");
+}
+
 // Global auth mocks in the legacy tests below isolate validation, state,
 // event, and resource-accounting behavior. They are not authorization
 // evidence. Release-gating authorization paths belong in
