@@ -5,7 +5,7 @@
 //!
 //! On failure, the seed and minimal reduced/shrunk sequence are reported.
 
-use crate::SplitMix64;
+use crate::{attempt_key, SplitMix64};
 use core::fmt::Debug;
 use serde::{Deserialize, Serialize};
 use soroban_sdk::{

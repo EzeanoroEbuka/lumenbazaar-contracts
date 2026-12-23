@@ -241,7 +241,11 @@ proptest! {
         let asset = Address::generate(&env);
         let hash = BytesN::from_array(&env, &[3; 32]);
 
-        let result = validate_create_session(&env, &buyer, &seller, &asset, amount, 10, &hash);
+        // Address normalization reads the current contract address, so it needs a contract frame.
+        let contract_id = env.register(UptoSessionContract, ());
+        let result = env.as_contract(&contract_id, || {
+            validate_create_session(&env, &buyer, &seller, &asset, amount, 10, &hash)
+        });
         if amount > 0 {
             prop_assert_eq!(result, Ok(()));
         } else {

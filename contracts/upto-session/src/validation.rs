@@ -326,6 +326,35 @@ mod tests {
         Address,
     };
 
+    /// Address normalization reads the current contract address, so it needs a contract frame.
+    /// The frame opens at ledger 0 because the host cannot load entries near `u32::MAX`, then the
+    /// caller's ledger is restored before validating.
+    fn validate_create_session(
+        env: &Env,
+        buyer: &Address,
+        seller: &Address,
+        asset: &Address,
+        max_amount: i128,
+        expires_at_ledger: u32,
+        resource_hash: &BytesN<32>,
+    ) -> Result<(), ContractError> {
+        let ledger = env.ledger().sequence();
+        env.ledger().set_sequence_number(0);
+        let contract = env.register(crate::UptoSessionContract, ());
+        env.as_contract(&contract, || {
+            env.ledger().set_sequence_number(ledger);
+            super::validate_create_session(
+                env,
+                buyer,
+                seller,
+                asset,
+                max_amount,
+                expires_at_ledger,
+                resource_hash,
+            )
+        })
+    }
+
     fn valid_inputs(env: &Env) -> (Address, Address, Address, BytesN<32>) {
         (
             Address::generate(env),

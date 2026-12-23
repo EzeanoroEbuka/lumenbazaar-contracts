@@ -2213,7 +2213,7 @@ impl UptoSessionContract {
             return Err(ContractError::UnsupportedAsset);
         }
         let now = env.ledger().sequence();
-        let mut buckets = Vec::new(&env);
+        let mut buckets: Vec<u32> = Vec::new(&env);
         for _ in 0..bucket_count {
             buckets.push_back(0u32);
         }
@@ -2271,10 +2271,7 @@ impl UptoSessionContract {
         })
     }
 
-    pub fn get_buyer_settlement_volume(
-        env: Env,
-        buyer: Address,
-    ) -> SettlementVolumeAggregate {
+    pub fn get_buyer_settlement_volume(env: Env, buyer: Address) -> SettlementVolumeAggregate {
         let mut volume = 0i128;
         let mut settled_sessions = 0u32;
         let total = storage::read_next_session_sequence(&env);
@@ -2299,10 +2296,7 @@ impl UptoSessionContract {
         }
     }
 
-    pub fn get_seller_settlement_volume(
-        env: Env,
-        seller: Address,
-    ) -> SettlementVolumeAggregate {
+    pub fn get_seller_settlement_volume(env: Env, seller: Address) -> SettlementVolumeAggregate {
         let mut volume = 0i128;
         let mut settled_sessions = 0u32;
         let total = storage::read_next_session_sequence(&env);
@@ -2358,7 +2352,10 @@ impl UptoSessionContract {
     }
 
     pub fn get_resource_hash_length_policy(_env: Env) -> (u32, u32) {
-        (validation::RESOURCE_HASH_LENGTH, validation::RESOURCE_HASH_LENGTH)
+        (
+            validation::RESOURCE_HASH_LENGTH,
+            validation::RESOURCE_HASH_LENGTH,
+        )
     }
 
     fn usage_receipt_size_policy(env: &Env) -> UsageReceiptSizePolicy {
@@ -2696,7 +2693,8 @@ impl UptoSessionContract {
         resource_hash: BytesN<32>,
         idempotency_key: BytesN<32>,
     ) -> Result<bool, ContractError> {
-        let Some(existing_id) = storage::read_idempotency_key(&env, &buyer, &idempotency_key) else {
+        let Some(existing_id) = storage::read_idempotency_key(&env, &buyer, &idempotency_key)
+        else {
             return Ok(false);
         };
         let session =

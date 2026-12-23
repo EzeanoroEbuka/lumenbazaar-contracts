@@ -94,11 +94,11 @@ fn set_policy_with_owner_auth(
             invoke: &MockAuthInvoke {
                 contract: contract_id,
                 fn_name: "set_policy",
-                args: (policy.clone(), 0_u32).into_val(env),
+                args: (policy.clone(), rev).into_val(env),
                 sub_invokes: &[],
             },
         }])
-        .set_policy(&policy, &0);
+        .set_policy(&policy, &rev);
 }
 
 #[allow(clippy::too_many_arguments)]

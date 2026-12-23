@@ -66,6 +66,19 @@ fn set_standard_policy(
     );
 }
 
+/// Per-asset limits equal to the policy-wide limits, for tests that lower the latter.
+fn policy_wide_asset_limits(env: &Env, policy: &SpendingPolicy) -> Vec<AssetSpendingLimit> {
+    let mut limits = Vec::new(env);
+    for asset in policy.allowed_assets.iter() {
+        limits.push_back(AssetSpendingLimit {
+            asset,
+            max_amount_per_payment: policy.max_amount_per_payment,
+            max_amount_per_day: policy.max_amount_per_day,
+        });
+    }
+    limits
+}
+
 fn standard_policy(
     env: &Env,
     agent: &Address,
@@ -76,7 +89,6 @@ fn standard_policy(
 ) -> SpendingPolicy {
     SpendingPolicy {
         agent: agent.clone(),
-        revision: 0,
         max_amount_per_payment: 75,
         max_amount_per_day: 100,
         max_authorizations_per_day: 100,

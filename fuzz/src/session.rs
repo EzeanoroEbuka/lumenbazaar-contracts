@@ -189,6 +189,7 @@ pub fn create(data: &[u8]) {
     let valid = buyer != seller
         && asset != buyer
         && asset != seller
+        && seller != h.contract
         && amount > 0
         && expires > ledger
         && expires - ledger <= MAX_SESSION_DURATION_LEDGERS

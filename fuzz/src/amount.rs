@@ -107,9 +107,16 @@ pub fn token_amount(data: &[u8]) {
             let asset = Address::generate(&env);
             let resource_hash = BytesN::from_array(&env, &[1; 32]);
             let expected = expected_create_session(a, x, ledger);
+            // Address normalization reads the current contract address. Open the contract frame at a
+            // storable ledger, then restore the fuzzed one.
+            env.ledger().set_sequence_number(DEFAULT_LEDGER);
+            let contract = env.register(UptoSessionContract, ());
+            let result = env.as_contract(&contract, || {
+                env.ledger().set_sequence_number(ledger);
+                validate_create_session(&env, &buyer, &seller, &asset, a, x, &resource_hash)
+            });
             assert_eq!(
-                validate_create_session(&env, &buyer, &seller, &asset, a, x, &resource_hash),
-                expected,
+                result, expected,
                 "create session amount {a}, expires {x}, ledger {ledger}"
             );
         }

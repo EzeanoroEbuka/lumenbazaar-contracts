@@ -630,13 +630,6 @@ mod tests {
             .expect("valid idempotency key hex");
             let _idempotency_key = BytesN::from_array(&env, &idempotency_bytes);
 
-            let mut idempotency_bytes = [0u8; 32];
-            if let Some(idempotency_hex) = vec.get("idempotencyKeyHex").and_then(|v| v.as_str()) {
-                hex::decode_to_slice(idempotency_hex, &mut idempotency_bytes)
-                    .expect("valid idempotency key hex");
-            }
-            let idempotency_key = BytesN::from_array(&env, &idempotency_bytes);
-
             let input = SessionIdInput {
                 buyer: &buyer,
                 seller: &seller,
